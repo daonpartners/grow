@@ -958,6 +958,7 @@
   .st-page-img{width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:10px; margin-top:8px; background:#fff;}
   /* 장표 돋보기 확대 보기 (2026-12-01) */
   .zm-wrap{position:relative; display:block;}
+  .zm-leaf{display:block; width:100%; margin-top:6px; padding:9px 0; border:1px solid var(--line); border-radius:8px; background:#f1f5ff; color:#1f3a8a; font-weight:800; font-size:13px; cursor:pointer; font-family:inherit;}
   .zm-wrap .zm-badge{position:absolute; right:10px; top:16px; background:rgba(15,23,42,.72); color:#fff; font-size:12px; font-weight:700; padding:5px 9px; border-radius:20px; pointer-events:none;}
   .st-page-img, .limit-slide-img{cursor:zoom-in;}
   #zmViewer{position:fixed; inset:0; z-index:2147483000; background:#0b0f1c; display:none; touch-action:none;}
@@ -4409,7 +4410,8 @@ body.growon{ background:radial-gradient(1200px 500px at 8% -10%, #FFE2C7 0%, rgb
     if(p.images && p.images.length){
       /* 자료 쪽 이미지는 잘리지 않게 원본 비율 그대로 세로로 나열 (새 창 열기 대신 화면 안에서 보기) */
       gallery.style.display = 'block';
-      gallery.innerHTML = '<div style="font-size:12px;color:var(--slate);margin-top:4px;">🔍 장표를 누르면 돋보기로 크게 볼 수 있습니다 (확대·축소·끌어서 이동)</div>' + p.images.map(src => `<div class="zm-wrap"><img class="st-page-img" src="${src}" loading="lazy" alt="" draggable="false"><span class="zm-badge">🔍 크게 보기</span></div>`).join('');
+      window._stLeaf = p.leaflets || {};
+      gallery.innerHTML = '<div style="font-size:12px;color:var(--slate);margin-top:4px;">🔍 장표를 누르면 돋보기로 크게 볼 수 있습니다 (확대·축소·끌어서 이동)' + (p.leaflets ? ' · 📄 오른쪽 리플렛을 누르면 그 회사 소식지 전체를 볼 수 있습니다' : '') + '</div>' + p.images.map((src, i) => { const lf = (p.leaflets || {})[i]; return `<div class="zm-wrap"><img class="st-page-img" src="${src}" loading="lazy" alt="" draggable="false"${lf ? ` data-leaf="${i}"` : ''}><span class="zm-badge">🔍 크게 보기</span>${lf ? `<button type="button" class="zm-leaf" data-leaf="${i}">📄 ${escapeHtml(lf.name)} 12월 리플렛 보기 (${lf.pages.length}쪽)</button>` : ''}</div>`; }).join('');
     } else {
       gallery.style.display = 'none';
       gallery.innerHTML = '';
@@ -11844,8 +11846,9 @@ const limitCompareData = {};
   const apply=()=>{I.style.transform=`translate(${x}px,${y}px) scale(${sc})`; pct();};
   function fitView(){ const W=st.clientWidth, H=st.clientHeight, w=I.naturalWidth||1, h=I.naturalHeight||1; fit=Math.min((W-40)/w,(H-110)/h,3); sc=fit; x=(W-w*sc)/2; y=Math.max(20,(H-80-h*sc)/2); apply(); }
   function zoomAt(f,cx,cy){ const ns=Math.min(Math.max(sc*f,fit*0.5),fit*8); x=cx-(cx-x)*(ns/sc); y=cy-(cy-y)*(ns/sc); sc=ns; apply(); }
-  function show(i){ idx=(i+list.length)%list.length; const src=list[idx].currentSrc||list[idx].src; I.onload=fitView; I.src=src; if(I.complete) fitView();
+  function show(i){ idx=(i+list.length)%list.length; const it=list[idx]; const src=typeof it==='string'?it:(it.currentSrc||it.src); I.onload=fitView; I.src=src; if(I.complete) fitView();
     document.getElementById('zmCount').textContent=list.length>1?(idx+1)+' / '+list.length:''; V.querySelector('.zm-prev').style.display=V.querySelector('.zm-next').style.display=list.length>1?'':'none'; }
+  window.zmOpenUrls=function(urls,start){ list=urls.slice(); show(start||0); V.classList.add('open'); document.body.style.overflow='hidden'; };
   window.zmOpen=function(img,all){ list=Array.from(all&&all.length?all:[img]); show(Math.max(0,list.indexOf(img))); V.classList.add('open'); document.body.style.overflow='hidden'; };
   function close(){ V.classList.remove('open'); document.body.style.overflow=''; I.removeAttribute('src'); }
   document.getElementById('zmClose').onclick=close;
@@ -11869,7 +11872,13 @@ const limitCompareData = {};
   document.addEventListener('keydown',e=>{ if(!V.classList.contains('open')) return; if(e.key==='Escape') close(); else if(e.key==='ArrowRight') show(idx+1); else if(e.key==='ArrowLeft') show(idx-1); else if(e.key==='+'||e.key==='=') document.getElementById('zmIn').click(); else if(e.key==='-') document.getElementById('zmOut').click(); });
   window.addEventListener('resize',()=>{ if(V.classList.contains('open')) fitView(); });
   /* 영업전략 게시물 장표 */
-  document.addEventListener('click',e=>{ const img=e.target.closest&&e.target.closest('.st-page-img'); if(!img) return; const g=img.closest('#strategyDetailGallery'); window.zmOpen(img, g?g.querySelectorAll('.st-page-img'):[img]); });
+  async function openLeaf(i){ const lf=(window._stLeaf||{})[i]; if(!lf) return; if(window.growRequireMember && !(await window.growRequireMember())) return; window.zmOpenUrls(lf.pages,0); }
+  document.addEventListener('click',e=>{
+    const b=e.target.closest&&e.target.closest('.zm-leaf'); if(b){ openLeaf(b.dataset.leaf); return; }
+    const img=e.target.closest&&e.target.closest('.st-page-img'); if(!img) return;
+    /* 회사별 장표의 오른쪽 '이달의 주요 리플렛' 영역을 누르면 그 회사 소식지 전체 보기 */
+    if(img.dataset.leaf){ const r=img.getBoundingClientRect(), fx=(e.clientX-r.left)/r.width, fy=(e.clientY-r.top)/r.height; if(fx>0.66 && fy>0.14 && fy<0.92){ openLeaf(img.dataset.leaf); return; } }
+    const g=img.closest('#strategyDetailGallery'); window.zmOpen(img, g?g.querySelectorAll('.st-page-img'):[img]); });
 })();
 </script>
 </body>
