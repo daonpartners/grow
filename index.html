@@ -958,6 +958,8 @@
   .st-page-img{width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:10px; margin-top:8px; background:#fff;}
   /* 장표 돋보기 확대 보기 (2026-12-01) */
   .zm-wrap{position:relative; display:block;}
+  .zm-leafhint{position:absolute; right:3%; top:46%; background:#ea580c; color:#fff; font-size:12px; font-weight:800; padding:6px 10px; border-radius:16px; pointer-events:none; box-shadow:0 3px 10px rgba(0,0,0,.25); animation:zmPulse 1.6s ease-in-out infinite;}
+  @keyframes zmPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
   .zm-leaf{display:block; width:100%; margin-top:6px; padding:9px 0; border:1px solid var(--line); border-radius:8px; background:#f1f5ff; color:#1f3a8a; font-weight:800; font-size:13px; cursor:pointer; font-family:inherit;}
   .zm-wrap .zm-badge{position:absolute; right:10px; top:16px; background:rgba(15,23,42,.72); color:#fff; font-size:12px; font-weight:700; padding:5px 9px; border-radius:20px; pointer-events:none;}
   .st-page-img, .limit-slide-img{cursor:zoom-in;}
@@ -2973,8 +2975,8 @@ body.growon{ background:radial-gradient(1200px 500px at 8% -10%, #FFE2C7 0%, rgb
             <button class="modal-close" id="strategyDetailModalClose">&times;</button>
             <div class="modal-title" id="strategyDetailTitle">영업전략 제목</div>
             <div style="font-size:12px; color:var(--slate); margin-top:6px;" id="strategyDetailMeta"></div>
-            <div style="font-size:13.5px; color:var(--navy-2); line-height:1.7; margin-top:16px; white-space:pre-wrap;" id="strategyDetailContent"></div>
             <div id="strategyDetailGallery" style="display:none; grid-template-columns:repeat(auto-fill, minmax(110px,1fr)); gap:8px; margin-top:16px;"></div>
+            <div style="font-size:13.5px; color:var(--navy-2); line-height:1.7; margin-top:16px; white-space:pre-wrap;" id="strategyDetailContent"></div>
             <div id="strategyDetailLinkWrap" style="margin-top:16px;"></div>
           </div>
         </div>
@@ -4411,7 +4413,7 @@ body.growon{ background:radial-gradient(1200px 500px at 8% -10%, #FFE2C7 0%, rgb
       /* 자료 쪽 이미지는 잘리지 않게 원본 비율 그대로 세로로 나열 (새 창 열기 대신 화면 안에서 보기) */
       gallery.style.display = 'block';
       window._stLeaf = p.leaflets || {};
-      gallery.innerHTML = '<div style="font-size:12px;color:var(--slate);margin-top:4px;">🔍 장표를 누르면 돋보기로 크게 볼 수 있습니다 (확대·축소·끌어서 이동)' + (p.leaflets ? ' · 📄 오른쪽 리플렛을 누르면 그 회사 소식지 전체를 볼 수 있습니다' : '') + '</div>' + p.images.map((src, i) => { const lf = (p.leaflets || {})[i]; return `<div class="zm-wrap"><img class="st-page-img" src="${src}" loading="lazy" alt="" draggable="false"${lf ? ` data-leaf="${i}"` : ''}><span class="zm-badge">🔍 크게 보기</span>${lf ? `<button type="button" class="zm-leaf" data-leaf="${i}">📄 ${escapeHtml(lf.name)} 12월 리플렛 보기 (${lf.pages.length}쪽)</button>` : ''}</div>`; }).join('');
+      gallery.innerHTML = '<div style="font-size:12px;color:var(--slate);margin-top:4px;">🔍 장표를 누르면 돋보기로 크게 볼 수 있습니다 (확대·축소·끌어서 이동)' + (p.leaflets ? ' · 📄 오른쪽 리플렛을 누르면 그 회사 소식지 전체를 볼 수 있습니다' : '') + '</div>' + p.images.map((src, i) => { const lf = (p.leaflets || {})[i]; return `<div class="zm-wrap"><img class="st-page-img" src="${src}" loading="lazy" alt="" draggable="false"${lf ? ` data-leaf="${i}"` : ''}><span class="zm-badge">🔍 크게 보기</span>${lf ? `<span class="zm-leafhint">👆 리플렛 클릭</span>` : ''}${lf ? `<button type="button" class="zm-leaf" data-leaf="${i}">📄 ${escapeHtml(lf.name)} 12월 리플렛 보기 (${lf.pages.length}쪽)</button>` : ''}</div>`; }).join('');
     } else {
       gallery.style.display = 'none';
       gallery.innerHTML = '';
@@ -11834,7 +11836,7 @@ const limitCompareData = {};
 </script>
 <script src="/assets/datefix.js"></script>
 <div id="zmViewer" aria-hidden="true"><div class="zm-stage"><img id="zmImg" alt="" draggable="false"></div>
-<span class="zm-count" id="zmCount"></span><button type="button" class="zm-close" id="zmClose" title="닫기">&times;</button>
+<span class="zm-count" id="zmCount"></span><button type="button" id="zmLeafBtn" style="display:none;position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:3;border:0;background:#ea580c;color:#fff;font-weight:800;font-size:14px;padding:11px 18px;border-radius:24px;cursor:pointer;font-family:inherit;box-shadow:0 6px 18px rgba(0,0,0,.35)">👆 이 회사 12월 리플렛(소식지 전체) 보기</button><button type="button" class="zm-close" id="zmClose" title="닫기">&times;</button>
 <button type="button" class="zm-nav zm-prev" id="zmPrev" title="이전 장">‹</button><button type="button" class="zm-nav zm-next" id="zmNext" title="다음 장">›</button>
 <div class="zm-bar"><button type="button" id="zmOut" title="축소">−</button><span class="zm-pct" id="zmPct">100%</span><button type="button" id="zmIn" title="확대">＋</button><button type="button" id="zmFit" title="화면 맞춤">맞춤</button><button type="button" id="zmFull" title="원본 크기">원본</button></div></div>
 <script>
@@ -11847,7 +11849,7 @@ const limitCompareData = {};
   function fitView(){ const W=st.clientWidth, H=st.clientHeight, w=I.naturalWidth||1, h=I.naturalHeight||1; fit=Math.min((W-40)/w,(H-110)/h,3); sc=fit; x=(W-w*sc)/2; y=Math.max(20,(H-80-h*sc)/2); apply(); }
   function zoomAt(f,cx,cy){ const ns=Math.min(Math.max(sc*f,fit*0.5),fit*8); x=cx-(cx-x)*(ns/sc); y=cy-(cy-y)*(ns/sc); sc=ns; apply(); }
   function show(i){ idx=(i+list.length)%list.length; const it=list[idx]; const src=typeof it==='string'?it:(it.currentSrc||it.src); I.onload=fitView; I.src=src; if(I.complete) fitView();
-    document.getElementById('zmCount').textContent=list.length>1?(idx+1)+' / '+list.length:''; V.querySelector('.zm-prev').style.display=V.querySelector('.zm-next').style.display=list.length>1?'':'none'; }
+    document.getElementById('zmCount').textContent=list.length>1?(idx+1)+' / '+list.length:''; const lb=document.getElementById('zmLeafBtn'); const ld=(typeof it!=='string'&&it.dataset)?it.dataset.leaf:''; lb.style.display=ld?'':'none'; lb.dataset.leaf=ld||''; V.querySelector('.zm-prev').style.display=V.querySelector('.zm-next').style.display=list.length>1?'':'none'; }
   window.zmOpenUrls=function(urls,start){ list=urls.slice(); show(start||0); V.classList.add('open'); document.body.style.overflow='hidden'; };
   window.zmOpen=function(img,all){ list=Array.from(all&&all.length?all:[img]); show(Math.max(0,list.indexOf(img))); V.classList.add('open'); document.body.style.overflow='hidden'; };
   function close(){ V.classList.remove('open'); document.body.style.overflow=''; I.removeAttribute('src'); }
@@ -11862,17 +11864,20 @@ const limitCompareData = {};
   I.addEventListener('dblclick',e=>{const r=st.getBoundingClientRect(); if(sc>fit*1.05) fitView(); else zoomAt(2.2,e.clientX-r.left,e.clientY-r.top);});
   I.addEventListener('contextmenu',e=>e.preventDefault());
   const pts=new Map(); let last=null, pd=0;
-  st.addEventListener('pointerdown',e=>{ if(e.target!==I&&e.target!==st) return; st.setPointerCapture(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); last={x:e.clientX,y:e.clientY}; I.classList.add('dragging');
+  let downAt=null;
+  st.addEventListener('pointerdown',e=>{ downAt={x:e.clientX,y:e.clientY}; if(e.target!==I&&e.target!==st) return; st.setPointerCapture(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); last={x:e.clientX,y:e.clientY}; I.classList.add('dragging');
     if(pts.size===2){const [a,b]=[...pts.values()]; pd=Math.hypot(a.x-b.x,a.y-b.y);} });
   st.addEventListener('pointermove',e=>{ if(!pts.has(e.pointerId)) return; pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pts.size===2){ const [a,b]=[...pts.values()], d=Math.hypot(a.x-b.x,a.y-b.y), r=st.getBoundingClientRect(); if(pd) zoomAt(d/pd,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top); pd=d; }
     else if(last){ x+=e.clientX-last.x; y+=e.clientY-last.y; last={x:e.clientX,y:e.clientY}; apply(); } });
-  const up=e=>{ pts.delete(e.pointerId); if(pts.size<2) pd=0; if(!pts.size){ last=null; I.classList.remove('dragging'); } else { const v=[...pts.values()][0]; last={x:v.x,y:v.y}; } };
+  const up=e=>{ if(downAt&&e.type==='pointerup'&&pts.size<=1&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)<6){ const it=list[idx], ld=(typeof it!=='string'&&it&&it.dataset)?it.dataset.leaf:''; if(ld){ const r=I.getBoundingClientRect(), fx=(e.clientX-r.left)/r.width, fy=(e.clientY-r.top)/r.height; if(fx>0.66&&fx<1&&fy>0.14&&fy<0.92){ downAt=null; pts.clear(); I.classList.remove('dragging'); last=null; window.zmOpenLeaf&&window.zmOpenLeaf(ld); return; } } } downAt=null; pts.delete(e.pointerId); if(pts.size<2) pd=0; if(!pts.size){ last=null; I.classList.remove('dragging'); } else { const v=[...pts.values()][0]; last={x:v.x,y:v.y}; } };
   st.addEventListener('pointerup',up); st.addEventListener('pointercancel',up);
   document.addEventListener('keydown',e=>{ if(!V.classList.contains('open')) return; if(e.key==='Escape') close(); else if(e.key==='ArrowRight') show(idx+1); else if(e.key==='ArrowLeft') show(idx-1); else if(e.key==='+'||e.key==='=') document.getElementById('zmIn').click(); else if(e.key==='-') document.getElementById('zmOut').click(); });
   window.addEventListener('resize',()=>{ if(V.classList.contains('open')) fitView(); });
   /* 영업전략 게시물 장표 */
+  document.getElementById('zmLeafBtn').onclick=function(){ window.zmOpenLeaf(this.dataset.leaf); };
   async function openLeaf(i){ const lf=(window._stLeaf||{})[i]; if(!lf) return; if(window.growRequireMember && !(await window.growRequireMember())) return; window.zmOpenUrls(lf.pages,0); }
+  window.zmOpenLeaf=openLeaf;
   document.addEventListener('click',e=>{
     const b=e.target.closest&&e.target.closest('.zm-leaf'); if(b){ openLeaf(b.dataset.leaf); return; }
     const img=e.target.closest&&e.target.closest('.st-page-img'); if(!img) return;
