@@ -36,13 +36,18 @@ let TAB="shops", CUR=null, DI=null; /* DI: 진단 입력 중인 가게 id */
 
 /* ---------- 틀 ---------- */
 function root(){ return $("#bo-root"); }
+/* 2026-12-03 메뉴 정리: 개척 가게 목록 / 재난배상 / 놀이시설 / 승강기 / 접촉 문구 / 사장님 서비스(진단 리포트·블로그·소식글·리뷰·QR) / 개척 스크립트 / 지원사업 */
+const SVC=[["diag","가게 진단 리포트"],["post","블로그 글 (AI)"],["write","소식글·리뷰 답글"],["qr","리뷰 요청 QR"]];
+let SVC_LAST="diag";
 function render(){
   const R=root(); if(!R) return;
-  const T=[["shops","개척 가게"],["dis","재난배상 대상"],["pfc","놀이시설 대상"],["elev","승강기 대상"],["post","홍보 글 만들기 (AI)"],["diag","가게 진단 리포트"],["write","소식글·리뷰 답글"],["qr","리뷰 요청 QR"],["talk","접촉 문구"],["fund","지원사업 바로가기"]];
-  R.innerHTML=`<div class="tabs">${T.map(([k,t])=>`<button class="btn" type="button" data-bot="${k}" aria-pressed="${TAB===k}">${t}</button>`).join("")}</div>
+  const T=[["shops","개척 가게 목록"],["dis","재난배상"],["pfc","놀이시설"],["elev","승강기"],["talk","접촉 문구"],["svc","사장님 서비스"],["script","개척 스크립트"],["fund","지원사업"]];
+  const inSvc=SVC.some(([k])=>k===TAB); if(inSvc) SVC_LAST=TAB;
+  R.innerHTML=`<div class="tabs">${T.map(([k,t])=>`<button class="btn" type="button" data-bot="${k==="svc"?SVC_LAST:k}" data-botm="${k}" aria-pressed="${k==="svc"?inSvc:TAB===k}">${t}${k==="svc"?" ▾":""}</button>`).join("")}</div>
+  ${inSvc?`<div class="tabs sub">${SVC.map(([k,t])=>`<button class="btn" type="button" data-bot="${k}" aria-pressed="${TAB===k}">${t}</button>`).join("")}</div>`:""}
   <div class="bo-rule">마케팅 도움은 <b>보험 가입과 무관하게</b> 드립니다. 가입을 조건으로 무료 도움·혜택을 약속하면 특별이익 제공(보험업법 제98조)이 될 수 있습니다. · 가짜 리뷰는 만들지 않습니다.</div>
   <div id="bo-body" style="margin-top:14px"></div>`;
-  ({shops:vShops,dis:vDis,pfc:vPfc,elev:vElev,post:vPost,diag:vDiag,write:vWrite,qr:vQr,talk:vTalk,fund:vFund}[TAB]||vShops)();
+  ({shops:vShops,dis:vDis,pfc:vPfc,elev:vElev,post:vPost,diag:vDiag,write:vWrite,qr:vQr,talk:vTalk,fund:vFund,script:vScript}[TAB]||vShops)();
 }
 
 /* ---------- 1. 개척 가게 ---------- */
@@ -452,6 +457,29 @@ function qrGo(print){
 }
 
 /* ---------- 5. 접촉 문구 ---------- */
+/* ---------- 개척 스크립트 (2026-12-03): 의무보험 대상별 방문·전화 대본 — 근거 법령만 말하고 겁주거나 가입을 조건으로 약속하지 않음 ---------- */
+function vScript(){
+  const s=shopBy(CUR)||null, shop=s?s.name:"○○", me=meName(), ph=mePhone();
+  const end=s&&s.ins&&s.ins.end?s.ins.end:"○월 ○일", co=s&&s.ins&&s.ins.co?s.ins.co:"현재 보험사";
+  const G=[
+    ["재난배상 · 만기 임박",[
+      ["전화 첫마디",`사장님 안녕하세요, ${me}입니다. ${shop} 재난배상책임보험 만기가 ${end}로 확인돼서 연락드렸어요. 이 보험은 재난안전법 제76조의5에 따라 의무가입이라 만기 전에 갱신이 필요합니다. 지금 조건 그대로 갱신할지, 다른 곳과 보험료 비교해 볼지 정해 드리려고요. 5분만 시간 괜찮으세요?`],
+      ["방문 대본",`사장님, ${me}입니다. 재난배상책임보험 만기가 다가와서 들렀어요. 이 보험은 가게에 불이 나거나 무너져서 손님이 다치거나 돌아가셨을 때 배상하는 의무보험입니다. 지금 가입하신 조건을 보여 주시면 같은 보장으로 보험료를 비교해 드릴게요. 비교만 하셔도 되고, 바꾸실지는 사장님이 정하시면 됩니다.`]]],
+    ["재난배상 · 미가입 명단",[
+      ["확인 대본",`사장님, ${me}입니다. 행정안전부 공개 자료에 ${shop}이 재난배상책임보험 미가입으로 나와 있어서 확인차 왔어요. 행정 반영이 늦어서 실제로는 가입돼 있는 경우도 많습니다. 혹시 보험증권 있으시면 같이 확인해 보실래요? 가입돼 있으면 그걸로 끝이고, 아니면 의무가입 대상인지부터 같이 보겠습니다.`]]],
+    ["어린이놀이시설",[
+      ["신규 설치 가게",`사장님, ${me}입니다. 공개 자료에 가게 놀이시설이 새로 등록된 걸 봤어요. 어린이놀이시설 안전관리법 제21조에 따라 놀이시설을 넘겨받은 날부터 30일 안에 사고배상책임보험에 가입해야 하고, 사망 시 8천만 원 이상 보상되는 조건이어야 합니다. 이미 드셨는지 확인만 해 드릴게요.`],
+      ["만기 안내",`사장님, ${me}입니다. ${shop} 놀이시설 보험(${co})이 ${end}에 만기예요. 놀이시설 보험은 법정 의무라 끊기면 안 돼서 미리 연락드렸습니다. 같은 보장으로 갱신 비교해 드릴까요?`]]],
+    ["승강기",[
+      ["미갱신 확인",`안녕하세요, ${me}입니다. 승강기안전공단 공개 자료에 건물 승강기 책임보험이 ${end}에 끝난 뒤 새 가입 신고가 아직 안 보여서 연락드렸어요. 승강기 안전관리법 제30조에 따라 관리주체는 승강기 사고배상책임보험에 가입해야 합니다. 이미 갱신하셨는데 신고만 늦은 거라면 괜찮고요, 아니면 바로 견적 드리겠습니다.`],
+      ["만기 임박",`안녕하세요, ${me}입니다. 건물 승강기 책임보험이 ${end} 만기로 확인됩니다. 갱신 전에 같은 보장 기준으로 보험료 비교해 드릴 수 있는데, 관리 담당자분 연락처를 여쭤봐도 될까요?`]]],
+    ["거절·질문 대응",[
+      ["\"이미 아는 설계사 있어요\"",`네, 그러시면 그분께 맡기시는 게 맞죠. 다만 만기 때 보험료 비교만 한 번 해 보시라고 제 연락처 두고 갈게요. 필요 없으시면 안 하셔도 됩니다.${ph?" "+ph:""}`],
+      ["\"보험료가 부담돼요\"",`의무보험이라 안 들 수는 없지만, 같은 보장이라도 회사마다 보험료가 다를 수 있어요. 지금 조건 그대로 비교만 해서 더 싼 곳이 있으면 알려 드릴게요.`]]]
+  ];
+  $("#bo-body").innerHTML=`<p class="note" style="margin:0 0 10px">${s?`<b>${E(shop)}</b> 기준(만기·보험사 자동 반영)`:"개척 가게 목록에서 가게를 연 뒤 오면 상호·만기가 자동으로 들어갑니다"} · 법령 근거만 말하고 과장·겁주기·가입 조건 혜택 약속은 하지 않습니다.</p>
+  ${G.map(([g,L],gi)=>`<h3 class="sp-h">${g}</h3><div class="bo-two">${L.map(([t,x],i)=>`<div class="panel"><h2 style="margin:0 0 8px;font-size:15px">${E(t)}</h2><textarea rows="5" class="bo-ta" data-oi="sc${gi}_${i}">${E(x)}</textarea><button class="btn sm" type="button" data-bocp="sc${gi}_${i}" style="margin-top:6px">복사</button></div>`).join("")}</div>`).join("")}`;
+}
 function vTalk(){
   const s=shopBy(CUR)||D().shops[0]; const shop=s?s.name:"○○", me=meName(), ph=mePhone();
   const T=[
@@ -925,6 +953,7 @@ const css=document.createElement("style"); css.textContent=`
 @media(max-width:900px){.bo-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* 2026-12-02 화면 정리: 작게·한 줄·누르기 쉽게 */
 #bo-root .tabs{display:flex;flex-wrap:wrap;gap:5px}
+#bo-root .tabs.sub{margin-top:6px;padding:6px 8px;background:var(--surface-2,#f3f6f4);border-radius:12px}#bo-root .tabs.sub .btn{min-height:30px;font-size:12.5px}
 #bo-root .tabs .btn{flex:0 0 auto;min-height:34px;padding:0 11px;font-size:13px;border-radius:999px;white-space:nowrap}
 #bo-root .bo-rule{margin-top:8px;padding:6px 12px;font-size:12.5px}
 .xl.fit{white-space:normal;table-layout:auto;font-size:12.5px}.xl.fit th{white-space:nowrap}.xl.fit td{padding:5px 6px}.xl.fit .sub{display:block;color:#7b8781;font-size:11.5px;margin-top:2px}.xl.fit td.nw{white-space:nowrap}.xl.fit .pf-in{width:100%;min-width:64px;box-sizing:border-box}
