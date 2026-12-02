@@ -122,7 +122,7 @@ function vShop(s){
     ${s.pfct?`<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center">
       <span class="note">놀이시설 보험</span><a class="btn sm" href="${cpfUrl(s.pfct)}" target="_blank" rel="noopener">보험 보기</a>
       <input id="bo-insco" value="${E((s.ins&&s.ins.co)||"")}" placeholder="보험사" maxlength="20" style="max-width:110px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--surface)">
-      <input id="bo-insend" inputmode="numeric" maxlength="10" value="${E((s.ins&&s.ins.end)||"")}" placeholder="만기 20270519" style="max-width:130px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--surface)">
+      <input id="bo-insend" data-d8 inputmode="numeric" maxlength="10" value="${E((s.ins&&s.ins.end)||"")}" placeholder="만기 20270519" style="max-width:130px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--surface)">
       <button class="btn sm" type="button" data-boins="${s.id}">저장</button>${s.ins&&s.ins.end?` <span class="pill ${daysTo(s.ins.end)!=null&&daysTo(s.ins.end)<=60?"warn":"ok"}">만기 ${E(s.ins.end)}${daysTo(s.ins.end)!=null?` (D-${daysTo(s.ins.end)})`:""}</span>`:""}
     </div>`:""}
     <div style="margin-top:14px"><div class="note" style="margin-bottom:6px">단계</div><div class="seg">${STAGES.map(([k,d])=>`<button class="btn sm" type="button" data-bostage="${k}" aria-pressed="${s.stage===k}" title="${d}">${k}</button>`).join("")}</div></div>
@@ -581,7 +581,8 @@ function disSaveSel(){
    공공데이터에는 보험사·만기가 없음 → 줄마다 [보험 보기](어린이놀이시설 안전관리시스템 상세 화면)로 확인 후 개척 가게에 적어 둠
    근거: 어린이놀이시설 안전관리법 제21조(관리주체 사고배상책임보험 가입 의무) */
 const PPLACE=[["A004","식품접객업소(식당·카페)"],["A013","놀이제공영업소(키즈카페)"],["A006","어린이집"],["A007","유치원"],["A012","학원"],["A001","목욕장업소"],["A008","대규모점포"],["A009","의료기관"],["A002","도로휴게시설"],["A005","아동복지시설"],["A023","종교시설"],["A032","야영장"],["A020","주상복합"],["A010","주택단지"],["A011","학교"],["A003","도시공원"]];
-const PF={sido:"",gu:"",kw:"",place:"A004",prvt:"민간",per:100,page:1,res:null,busy:false,msg:"",sel:new Set()};
+const CPS_URL="https://cps.kstar.or.kr/playgroundState";
+const PF={cps:true,sido:"",gu:"",kw:"",place:"A004",prvt:"민간",per:100,page:1,res:null,busy:false,msg:"",sel:new Set()};
 const cpfUrl=sn=>"https://www.cpf.go.kr/cpf/ko/nori/0006/index.jsp?qr=y&pfctSn="+encodeURIComponent(sn);
 const pfKey=x=>"pfc:"+x.sn;
 function vPfc(){
@@ -592,6 +593,25 @@ function vPfc(){
     .ds-bar select,.ds-bar input{height:36px;padding:0 8px;border:1px solid var(--line,#d7dfda);border-radius:8px;background:var(--surface,#fff);font-size:14px}
     .ds-bar .btn{height:36px;padding:0 12px}
   </style>
+  <div class="panel" style="padding:12px 14px;margin-bottom:12px">
+    <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
+      <b>놀이시설 현황조회 (CPS · 보험사·만기 확인)</b>
+      <span class="row" style="gap:6px"><button class="btn sm" type="button" id="pf-cpsfold">${PF.cps?"접기":"펼치기"}</button><a class="btn sm" href="${CPS_URL}" target="_blank" rel="noopener">새 창으로 열기</a></span>
+    </div>
+    ${PF.cps?`<iframe src="${CPS_URL}" title="CPS 놀이시설현황조회" style="width:100%;height:620px;border:1px solid var(--line,#d7dfda);border-radius:8px;margin-top:8px;background:#fff" loading="lazy"></iframe>
+    <p class="note" style="margin:4px 0 0;font-size:12px">지역을 고르고 [상세보기]에서 보험사·가입일·만기일을 확인한 뒤 아래 칸에 적어 저장하세요. 화면이 안 보이면 [새 창으로 열기]. 출처 한국안전기술협회 CPS(행정안전부 자료 기준)</p>`:""}
+    <div class="ds-bar" style="margin-top:10px">
+      <input id="pfi-sn" inputmode="numeric" maxlength="10" placeholder="시설번호" style="width:90px" aria-label="시설번호">
+      <input id="pfi-nm" maxlength="40" placeholder="시설명(상호)" style="width:170px" aria-label="시설명">
+      <input id="pfi-ad" maxlength="80" placeholder="주소" style="width:220px" aria-label="주소">
+      <input id="pfi-tel" inputmode="tel" maxlength="20" placeholder="전화(선택)" style="width:110px" aria-label="전화">
+      <input id="pfi-co" maxlength="20" placeholder="보험사" style="width:90px" aria-label="보험사">
+      <input id="pfi-st" data-d8 inputmode="numeric" maxlength="10" placeholder="가입일 8자리" style="width:110px" aria-label="가입일">
+      <input id="pfi-en" data-d8 inputmode="numeric" maxlength="10" placeholder="만기일 8자리" style="width:110px" aria-label="만기일">
+      <button class="btn primary" type="button" id="pfi-save">개척 가게에 저장</button>
+      <span class="note" id="pfi-msg"></span>
+    </div>
+  </div>
   <div class="panel" style="padding:12px 14px">
     <div class="ds-bar">
       ${sel("pf-s",[["","시·도"]].concat(SIDO.map(x=>[x,x])),PF.sido,"128px")}
@@ -671,6 +691,20 @@ function pfSaveSel(){
   try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){}
   pfOut(); const m=$("#pf-msg"); if(m) m.textContent=ids.length+"곳을 개척 가게에 저장했습니다.";
 }
+function pfInSave(){
+  const v=id=>(($(id)||{}).value||"").trim(), m=$("#pfi-msg");
+  const sn=v("#pfi-sn").replace(/\D/g,""), nm=v("#pfi-nm"), ad=v("#pfi-ad"), tel=v("#pfi-tel"), co=v("#pfi-co"), st=fmt8(v("#pfi-st")), en=fmt8(v("#pfi-en"));
+  if(!nm&&!sn){ m.textContent="시설명이나 시설번호를 넣어 주세요."; return; }
+  if(v("#pfi-en")&&!en){ m.textContent="만기일은 8자리(예: 20270519)로 넣어 주세요."; return; }
+  const ins={co,start:st,end:en,at:td()}, txt=`놀이시설 보험 ${co||"보험사 미입력"}${st?" · 가입 "+st:""} · 만기 ${en||"-"}`;
+  let s=sn?D().shops.find(x=>x.pfct===sn):null;
+  if(s){ const o=s.ins||{}; s.ins={co:co||o.co||"",start:st||o.start||"",end:en||o.end||"",at:td()}; if(tel&&!s.phone) s.phone=tel; (s.log=s.log||[]).unshift({date:td(),text:txt}); }
+  else{ s={id:"s"+Date.now().toString(36),name:nm||("놀이시설 "+sn),biz:"기타",area:ad,owner:"",phone:tel,place:"",stage:"후보",created:td(),diag:[],dis:sn?"pfc:"+sn:undefined,pfct:sn||undefined,ins,log:[{date:td(),text:txt}]}; D().shops.unshift(s); }
+  try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){}
+  ["#pfi-sn","#pfi-nm","#pfi-ad","#pfi-tel","#pfi-co","#pfi-st","#pfi-en"].forEach(id=>{ const x=$(id); if(x) x.value=""; });
+  m.textContent=`${s.name} 저장했습니다${en?` (만기 ${en})`:""}.`; pfOut();
+}
+document.addEventListener("input",e=>{ const x=e.target; if(!x||!x.matches||!x.matches("#bo-root [data-d8]")) return; const d=x.value.replace(/\D/g,"").slice(0,8); x.value=d.length>6?d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6):d.length>4?d.slice(0,4)+"-"+d.slice(4):d; });
 
 function vFund(){
   const L=[["소상공인24","https://www.sbiz24.kr","소진공 지원사업 공고 조회·신청 (바우처·교육·고용보험료 지원 등)"],
@@ -694,6 +728,8 @@ document.addEventListener("click",e=>{
   if(t.closest("#ds-savesel")) return disSaveSel();
   if(t.closest("#ds-xls")) return disXls();
   if(t.closest("#pf-go")) return pfGo(1);
+  if(t.closest("#pf-cpsfold")){ PF.cps=!PF.cps; pfRead(); vPfc(); return; }
+  if(t.closest("#pfi-save")) return pfInSave();
   const pg=t.closest("[data-pfpg]"); if(pg&&PF.res) return pfGo(PF.res.page+(+pg.dataset.pfpg));
   const pv=t.closest("[data-pfsave]"); if(pv) return pfSave(+pv.dataset.pfsave);
   if(t.closest("#pf-savesel")) return pfSaveSel();
