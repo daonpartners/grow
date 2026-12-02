@@ -713,20 +713,26 @@ function pfInSave(){
 /* ---------- 승강기 대상 (2026-12-02) ----------
    서버 'pubdata' action elev → 한국승강기안전공단 건물별승강기운행정보 + 승강기보험가입신고정보(공공데이터포털)
    근거: 승강기 안전관리법 제30조(관리주체 책임보험 가입 의무) */
-const EV={addr:"",bld:"",per:30,res:null,busy:false,msg:"",sel:new Set()};
+const EV={sido:"",gu:"",dong:"",kind:"",btype:"",addr:"",bld:"",per:30,res:null,busy:false,msg:"",sel:new Set()};
 const evKey=x=>"elv:"+x.bld+"|"+x.addr;
+const EVBT=[["","건물 유형 전체"],["apt","아파트"],["offi","오피스텔"],["mall","상가·빌딩·센터"],["hosp","병원·요양"],["hotel","호텔·모텔·리조트"],["school","학교·학원·어린이집"],["rel","교회·성당·사찰"],["fac","공장·창고·물류"],["park","주차장"],["pub","관공서·복지관"]];
+const EVK=[["","종류 전체"],["승객용","승객용"],["화물용","화물용"],["침대용","침대용"],["자동차용","자동차용"],["에스컬레이터","에스컬레이터"],["휠체어리프트","휠체어리프트"]];
 const dLeft=s=>{ const d=ymd8(s); return d?daysTo(d):null; };
 function vElev(){
   const B=$("#bo-body");
   B.innerHTML=`<div class="panel" style="padding:10px 12px">
     <div class="bo-bar">
-      <input id="ev-a" value="${E(EV.addr)}" placeholder="건물 주소 * 예) 아산시 배방읍" maxlength="40" style="width:230px" aria-label="건물 주소">
-      <input id="ev-b" value="${E(EV.bld)}" placeholder="건물명(선택)" maxlength="30" style="width:140px" aria-label="건물명">
-      <select id="ev-pp" style="width:96px" aria-label="한 쪽 수"><option value="30"${EV.per==30?" selected":""}>30대씩</option><option value="100"${EV.per==100?" selected":""}>100대씩</option></select>
+      <select id="ev-s" style="width:128px" aria-label="시·도"><option value="">시·도</option>${SIDO.map(x=>`<option${EV.sido===x?" selected":""}>${x}</option>`).join("")}</select>
+      <input id="ev-g" value="${E(EV.gu)}" placeholder="시·군·구 예) 아산시" maxlength="20" style="width:140px" aria-label="시·군·구">
+      <input id="ev-a" value="${E(EV.dong)}" placeholder="읍면동·도로명(선택)" maxlength="30" style="width:150px" aria-label="읍면동·도로명">
+      <select id="ev-t" style="width:150px" aria-label="건물 유형">${EVBT.map(([v,t])=>`<option value="${v}"${EV.btype===v?" selected":""}>${t}</option>`).join("")}</select>
+      <select id="ev-k" style="width:120px" aria-label="승강기 종류">${EVK.map(([v,t])=>`<option value="${v}"${EV.kind===v?" selected":""}>${t}</option>`).join("")}</select>
+      <input id="ev-b" value="${E(EV.bld)}" placeholder="건물명(선택)" maxlength="30" style="width:120px" aria-label="건물명">
+      <select id="ev-pp" style="width:90px" aria-label="한 쪽 수"><option value="30"${EV.per==30?" selected":""}>30대씩</option><option value="100"${EV.per==100?" selected":""}>100대씩</option></select>
       <button class="btn primary" type="button" id="ev-go"${EV.busy?" disabled":""}>${EV.busy?"조회 중…":"조회"}</button>
       <span class="note" id="ev-msg">${E(EV.msg)}</span>
     </div>
-    <p class="note" style="margin:6px 0 0;font-size:12px">주소 앞부분으로 찾습니다(시·군·구 + 읍면동 또는 도로명) · 승강기마다 <b>보험사·보험 만기</b>를 공단 신고 자료로 붙입니다 · <b>미갱신</b> = 보험이 끝났는데 새 보험 신고가 없는 곳 · 만기 지난 곳·가까운 곳 먼저 · 근거 승강기 안전관리법 제30조 · 출처 한국승강기안전공단(공공데이터포털)</p>
+    <p class="note" style="margin:6px 0 0;font-size:12px">건물 유형은 건물명 글자로 고릅니다(공단 자료에 업종 항목이 없음) · 승강기마다 <b>보험사·보험 만기</b>를 공단 신고 자료로 붙입니다 · <b>미갱신</b> = 보험이 끝났는데 새 보험 신고가 없는 곳 · 만기 지난 곳·가까운 곳 먼저 · 근거 승강기 안전관리법 제30조 · 출처 한국승강기안전공단(공공데이터포털)</p>
   </div>
   <div id="ev-out" style="margin-top:10px"></div>`;
   evOut();
@@ -735,7 +741,7 @@ function evOut(){
   const O=$("#ev-out"); if(!O) return; const r=EV.res;
   if(!r){ O.innerHTML=""; return; }
   if(!r.rows.length){ O.innerHTML=`<div class="panel note">이 주소로 찾은 승강기가 없습니다. 주소를 짧게(예: 아산시 배방읍) 넣어 보세요.</div>`; return; }
-  const last=Math.max(1,Math.ceil((r.total||0)/r.per));
+  const last=r.filtered?(r.hasMore?r.page+1:r.page):Math.max(1,Math.ceil((r.total||0)/r.per));
   const saved=new Set(D().shops.map(x=>x.dis).filter(Boolean));
   const map=x=>`https://map.kakao.com/?q=${encodeURIComponent(x.bld+" "+x.addr.split(/\s+/).slice(1,3).join(" "))}`;
   const nSel=r.rows.filter((x,i)=>EV.sel.has(i)&&!saved.has(evKey(x))).length;
@@ -749,7 +755,7 @@ function evOut(){
     .xl td.n{color:#8a958f;text-align:right;width:1%}.xl td.c,.xl th.c{width:1%;text-align:center}
     .xl td.addr{white-space:normal;min-width:200px}.xl .sv{color:#0f7a5f;font-weight:700}
   </style>
-  <div class="panel" style="padding:10px 12px"><div class="bo-bar"><b>승강기 ${Number(r.total||0).toLocaleString()}대</b><span class="note">이 쪽 보험 만기 가까운 순 · ${r.page} / ${last}쪽 · 오늘 남은 조회 ${r.left}회</span>
+  <div class="panel" style="padding:10px 12px"><div class="bo-bar"><b>승강기 ${Number(r.total||0).toLocaleString()}대${r.filtered&&r.scanned<0?" 이상":""}</b><span class="note">${r.filtered?(r.scanned<0?`앞쪽 ${(-r.scanned).toLocaleString()}대 중 조건에 맞는 것 · `:""):""}이 쪽 보험 만기 가까운 순 · ${r.page}${r.filtered?"":" / "+last}쪽 · 오늘 남은 조회 ${r.left}회</span>
     <button class="btn primary" type="button" id="ev-savesel"${nSel?"":" disabled"}>선택 ${nSel}건 개척 가게에 저장</button>
     <button class="btn" type="button" id="ev-xls">엑셀로 받기</button>
     ${r.insOk===false?`<span class="note err">보험 정보: '승강기보험가입신고정보' 사용 신청 필요</span>`:""}</div>
@@ -760,11 +766,12 @@ function evOut(){
   const all=$("#ev-all"); if(all){ const can=r.rows.map((x,i)=>i).filter(i=>!saved.has(evKey(r.rows[i]))); all.checked=can.length>0&&can.every(i=>EV.sel.has(i)); }
 }
 async function evGo(page){
-  if(EV.busy) return; EV.addr=(($("#ev-a")||{}).value||"").trim(); EV.bld=(($("#ev-b")||{}).value||"").trim(); EV.per=+(($("#ev-pp")||{}).value)||30;
-  if(EV.addr.length<2){ EV.msg="건물 주소를 넣으세요. 예) 아산시 배방읍"; vElev(); return; }
+  if(EV.busy) return; const v=id=>(($(id)||{}).value||"").trim();
+  EV.sido=v("#ev-s"); EV.gu=v("#ev-g"); EV.dong=v("#ev-a"); EV.btype=v("#ev-t"); EV.kind=v("#ev-k"); EV.bld=v("#ev-b"); EV.per=+v("#ev-pp")||30;
+  if(!EV.sido&&(EV.gu+EV.dong).length<2){ EV.msg="시·도를 고르세요."; vElev(); return; }
   EV.busy=true; EV.msg=""; vElev();
   EV.msg="보험 정보까지 붙이느라 10~20초 걸립니다…"; const m0=$("#ev-msg"); if(m0) m0.textContent=EV.msg;
-  const r=await disApi({action:"elev",addr:EV.addr,bld:EV.bld,per:EV.per,page:page||1});
+  const r=await disApi({action:"elev",sido:EV.sido,gu:EV.gu,dong:EV.dong,btype:EV.btype,kind:EV.kind,bld:EV.bld,per:EV.per,page:page||1});
   EV.busy=false;
   if(r&&r.ok){ EV.res=r; EV.msg=""; EV.sel=new Set(); } else { EV.msg=(r&&r.message)||"조회하지 못했습니다."; }
   if(TAB==="elev") vElev();
@@ -775,7 +782,7 @@ function evXls(){
   const head=["건물명","주소","상세주소","전화번호","승강기번호","호기","종류","설치장소","보험사","보험 시작","보험 만기","검사 만료","유지관리업체"];
   const lines=[head.join(",")].concat(r.rows.map(x=>[x.bld,x.addr,x.addr2,x.tel||"",x.no,x.hogi,x.kind,x.place,x.insCo||"",ymd8(x.insSt),ymd8(x.insEn),ymd8(x.inspEnd),x.maint].map(q).join(",")));
   const blob=new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
-  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`승강기_${EV.addr.replace(/\s+/g,"")}_${td()}_${r.page}쪽.csv`; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`승강기_${(EV.gu+EV.dong).replace(/\s+/g,"")||EV.sido}_${td()}_${r.page}쪽.csv`; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
 }
 function evSave(i,many){
   const r=EV.res, x=r&&r.rows[i]; if(!x) return;
@@ -795,7 +802,7 @@ function evSaveSel(){
   evOut(); const m=$("#ev-msg"); if(m) m.textContent="개척 가게에 저장했습니다.";
 }
 document.addEventListener("input",e=>{ const x=e.target; if(x&&x.dataset&&x.dataset.pfen!=null){ const i=+x.dataset.pfen; PF.ins[i]=PF.ins[i]||{co:"",end:""}; PF.ins[i].end=x.value; } });
-document.addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target&&/^(ev-a|ev-b|pf-g|pf-k)$/.test(e.target.id)){ e.preventDefault(); e.target.id.startsWith("ev")?evGo(1):pfGo(1); } });
+document.addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target&&/^(ev-a|ev-b|ev-g|pf-g|pf-k)$/.test(e.target.id)){ e.preventDefault(); e.target.id.startsWith("ev")?evGo(1):pfGo(1); } });
 document.addEventListener("input",e=>{ const x=e.target; if(x&&x.dataset&&(x.dataset.pfco!=null||x.dataset.pfen!=null)){ const i=+(x.dataset.pfco??x.dataset.pfen); const row=x.closest("tr"); PF.ins[i]={co:(row.querySelector("[data-pfco]")||{}).value||"",end:(row.querySelector("[data-pfen]")||{}).value||""}; } });
 document.addEventListener("input",e=>{ const x=e.target; if(!x||!x.matches||!x.matches("#bo-root [data-d8]")) return; const d=x.value.replace(/\D/g,"").slice(0,8); x.value=d.length>6?d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6):d.length>4?d.slice(0,4)+"-"+d.slice(4):d; });
 
