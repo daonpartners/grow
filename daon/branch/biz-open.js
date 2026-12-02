@@ -20,8 +20,8 @@ const N=v=>{const n=parseInt(String(v==null?"":v).replace(/[^\d]/g,""),10);retur
 const fmt8=v=>{ const d=String(v||"").replace(/\D/g,""); return d.length===8?d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6):(/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:""); };
 const daysTo=d=>{ if(!/^\d{4}-\d{2}-\d{2}$/.test(d||"")) return null; return Math.round((new Date(d)-new Date(td()))/864e5); };
 const daysAgo=d=>{ if(!/^\d{4}-\d{2}-\d{2}$/.test(d||"")) return null; return Math.round((new Date(td())-new Date(d))/864e5); };
-const meName=()=>{ try{ return (ME&&ME.name)||"담당 설계사"; }catch(e){ return "담당 설계사"; } };
-const mePhone=()=>{ try{ return (ME&&ME.phone)||""; }catch(e){ return ""; } };
+const meName=()=>"○○○"; // 2026-12-03 대표 지시: 예시 문구에 실제 이름·전화번호 넣지 않음(복사 후 직접 고쳐 씀)
+const mePhone=()=>"010-○○○○-○○○○";
 
 const STAGES=[
   ["후보","찾아갈 가게"],["진단 전달","리포트 드림"],["도움 진행","첫 달 도움"],["관리 중","계속 관리"],["사업장 점검","보험 점검 상담"],["소개","다른 가게 소개"],["보류","지금은 아님"]
@@ -503,7 +503,7 @@ function vScript(){
     .sc-cp{border:0;border-radius:999px;background:var(--c);color:#fff;font-size:12px;font-weight:700;padding:5px 12px;cursor:pointer;white-space:nowrap}
     .sc-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;padding:10px 14px;border-radius:12px;background:linear-gradient(90deg,#eef7f2,#f3f0ff)}
   </style>
-  <div class="sc-head"><span style="font-size:13px">${s?`<b>${E(shop)}</b> 기준 — 상호·보험사·만기가 문구에 자동으로 들어갑니다`:"개척 가게 목록에서 가게를 열고 오면 상호·보험사·만기가 자동으로 들어갑니다"}</span><span class="note" style="font-size:12px">문구를 눌러 바로 고친 뒤 [복사] · 법령 근거만, 과장·가입 조건 혜택 약속 금지</span></div>
+  <div class="sc-head"><span style="font-size:13px">${s?`<b>${E(shop)}</b> 기준 — 상호·보험사·만기가 문구에 자동으로 들어갑니다`:"개척 가게 목록에서 가게를 열고 오면 상호·보험사·만기가 자동으로 들어갑니다"}</span><span class="note" style="font-size:12px">○○○·전화번호는 본인 것으로 고친 뒤 [복사] · 법령 근거만, 과장·가입 조건 혜택 약속 금지</span></div>
   <div class="sc-chips"><button class="sc-chip" style="--c:#1d2b25" type="button" data-sccat="" aria-pressed="${!SC_CAT}">전체</button>${C.map(([k,t,c,ic])=>`<button class="sc-chip" style="--c:${c}" type="button" data-sccat="${k}" aria-pressed="${SC_CAT===k}">${ic} ${t}</button>`).join("")}</div>
   ${show.map(([k,t,c,ic,L])=>`<div class="sc-sec" style="--c:${c}">${ic} ${t} <span class="n">${L.length}개</span></div>
   <div class="sc-grid">${L.map(([h,x],i)=>`<div class="sc-card" style="--c:${c};--bg:${c}0d"><h4>${E(h)}<button class="sc-cp" type="button" data-sccp="${k}${i}">복사</button></h4><div class="sc-txt" contenteditable="true" data-sct="${k}${i}">${E(x)}</div></div>`).join("")}</div>`).join("")}`;

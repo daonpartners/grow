@@ -2292,7 +2292,7 @@ $("#f-login").addEventListener("submit",e=>{e.preventDefault();
   const em=$("#lg-email").value.trim(); if(!/^\S+@\S+\.\S+$/.test(em)){$("#lg-msg").textContent="이메일 형식을 확인하세요."; return;}
   if(!$("#lg-pw").value){$("#lg-msg").textContent="비밀번호를 입력하세요."; return;}
   if(ME.demo){ME.demo=false; ME.name="";}
-  ME.email=em; if(!ME.name){ME.name="김화진";ME.phone="010-0000-0000";ME.company="미래에셋금융서비스";ME.branch="다온지사";}
+  ME.email=em; if(!ME.name){ME.name="홍길동";ME.phone="010-0000-0000";ME.company="미래에셋금융서비스";ME.branch="다온지사";}
   if(!ME.plan){ME.plan="pro";ME.cash=12000;ME.expires=addMonths(today(),1);ME.payments=[{at:today(),plan:"프로",per:"1개월",method:"신용카드",amount:29900,st:"예시"}];}
   $("#lg-pw").value=""; $("#lg-msg").textContent="";
   if(PAY.pending){completePay(); return;}
