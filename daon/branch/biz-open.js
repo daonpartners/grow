@@ -726,7 +726,7 @@ function vElev(){
       <button class="btn primary" type="button" id="ev-go"${EV.busy?" disabled":""}>${EV.busy?"조회 중…":"조회"}</button>
       <span class="note" id="ev-msg">${E(EV.msg)}</span>
     </div>
-    <p class="note" style="margin:6px 0 0;font-size:12px">주소 앞부분으로 찾습니다(시·군·구 + 읍면동 또는 도로명) · 승강기마다 <b>보험사·보험 만기</b>를 공단 신고 자료로 붙이고 만기 가까운 순으로 보여 줍니다 · 근거 승강기 안전관리법 제30조 · 출처 한국승강기안전공단(공공데이터포털)</p>
+    <p class="note" style="margin:6px 0 0;font-size:12px">주소 앞부분으로 찾습니다(시·군·구 + 읍면동 또는 도로명) · 승강기마다 <b>보험사·보험 만기</b>를 공단 신고 자료로 붙입니다 · <b>미갱신</b> = 보험이 끝났는데 새 보험 신고가 없는 곳 · 만기 지난 곳·가까운 곳 먼저 · 근거 승강기 안전관리법 제30조 · 출처 한국승강기안전공단(공공데이터포털)</p>
   </div>
   <div id="ev-out" style="margin-top:10px"></div>`;
   evOut();
@@ -754,7 +754,7 @@ function evOut(){
     <button class="btn" type="button" id="ev-xls">엑셀로 받기</button>
     ${r.insOk===false?`<span class="note err">보험 정보: '승강기보험가입신고정보' 사용 신청 필요</span>`:""}</div>
   <div class="xl-wrap" style="margin-top:8px"><table class="xl"><thead><tr><th class="c"><input type="checkbox" id="ev-all" aria-label="이 쪽 전체 선택"></th><th>#</th><th>건물명</th><th>주소</th><th>전화번호</th><th>호기</th><th>종류</th><th>설치장소</th><th>보험사</th><th>보험 만기</th><th>검사 만료</th><th>유지관리업체</th><th>저장</th></tr></thead><tbody>
-  ${r.rows.map((x,i)=>{ const sv=saved.has(evKey(x)); return `<tr><td class="c">${sv?"":`<input type="checkbox" data-evsel="${i}"${EV.sel.has(i)?" checked":""} aria-label="${E(x.bld)} 선택">`}</td><td class="n">${(r.page-1)*r.per+i+1}</td><td><b>${E(x.bld)}</b></td><td class="addr">${E(x.addr+(x.addr2?" "+x.addr2:""))}</td><td>${x.tel?`<a href="tel:${E(x.tel)}">${E(x.tel)}</a>`:`<a class="note" href="${map(x)}" target="_blank" rel="noopener">지도</a>`}</td><td>${E(x.hogi)}</td><td>${E(x.kind)}</td><td>${E(x.place)}</td><td>${x.insCo?E(x.insCo):`<span class="note">${x.insEn===undefined&&r.insOk!==false?"신고 없음":"-"}</span>`}</td><td>${pill(x.insEn)}</td><td>${ymd8(x.inspEnd)}</td><td>${E(x.maint)}</td><td>${sv?`<span class="sv">저장됨</span>`:`<button class="btn sm" type="button" data-evsave="${i}">저장</button>`}</td></tr>`; }).join("")}
+  ${r.rows.map((x,i)=>{ const sv=saved.has(evKey(x)); return `<tr><td class="c">${sv?"":`<input type="checkbox" data-evsel="${i}"${EV.sel.has(i)?" checked":""} aria-label="${E(x.bld)} 선택">`}</td><td class="n">${(r.page-1)*r.per+i+1}</td><td><b>${E(x.bld)}</b></td><td class="addr">${E(x.addr+(x.addr2?" "+x.addr2:""))}</td><td>${x.tel?`<a href="tel:${E(x.tel)}">${E(x.tel)}</a>`:`<a class="note" href="${map(x)}" target="_blank" rel="noopener">지도</a>`}</td><td>${E(x.hogi)}</td><td>${E(x.kind)}</td><td>${E(x.place)}</td><td>${x.insCo?E(x.insCo)+(x.lapsed?` <span class="pill ex" title="오늘 기준 유효한 보험 신고가 없습니다">미갱신</span>`:""):`<span class="note">${x.insNone?"신고 없음":"-"}</span>`}</td><td>${pill(x.insEn)}</td><td>${ymd8(x.inspEnd)}</td><td>${E(x.maint)}</td><td>${sv?`<span class="sv">저장됨</span>`:`<button class="btn sm" type="button" data-evsave="${i}">저장</button>`}</td></tr>`; }).join("")}
   </tbody></table></div>
   <div class="row" style="margin-top:10px;gap:8px;justify-content:center"><button class="btn" type="button" data-evpg="-1"${r.page<=1?" disabled":""}>이전</button><button class="btn" type="button" data-evpg="1"${r.page>=last?" disabled":""}>다음</button></div></div>`;
   const all=$("#ev-all"); if(all){ const can=r.rows.map((x,i)=>i).filter(i=>!saved.has(evKey(r.rows[i]))); all.checked=can.length>0&&can.every(i=>EV.sel.has(i)); }
@@ -763,6 +763,7 @@ async function evGo(page){
   if(EV.busy) return; EV.addr=(($("#ev-a")||{}).value||"").trim(); EV.bld=(($("#ev-b")||{}).value||"").trim(); EV.per=+(($("#ev-pp")||{}).value)||30;
   if(EV.addr.length<2){ EV.msg="건물 주소를 넣으세요. 예) 아산시 배방읍"; vElev(); return; }
   EV.busy=true; EV.msg=""; vElev();
+  EV.msg="보험 정보까지 붙이느라 10~20초 걸립니다…"; const m0=$("#ev-msg"); if(m0) m0.textContent=EV.msg;
   const r=await disApi({action:"elev",addr:EV.addr,bld:EV.bld,per:EV.per,page:page||1});
   EV.busy=false;
   if(r&&r.ok){ EV.res=r; EV.msg=""; EV.sel=new Set(); } else { EV.msg=(r&&r.message)||"조회하지 못했습니다."; }
