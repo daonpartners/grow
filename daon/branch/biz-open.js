@@ -462,10 +462,10 @@ function vDis(){
       <div class="field"><label for="ds-g">시·군·구</label><input id="ds-g" value="${E(DS.gu)}" placeholder="예) 유성구, 아산시" maxlength="20"></div>
       <div class="field"><label for="ds-r">도로명 (선택)</label><input id="ds-r" value="${E(DS.road)}" placeholder="예) 한밭대로" maxlength="30"></div>
       <div class="field"><label for="ds-t">업종</label><select id="ds-t">${DTP.map(([v,t])=>`<option value="${v}"${DS.tp===v?" selected":""}>${t}</option>`).join("")}</select></div>
-      ${DS.mode==="expire"?`<div class="field"><label for="ds-d">만기</label><select id="ds-d">${[30,60,90].map(d=>`<option value="${d}"${DS.days===d?" selected":""}>${d}일 안</option>`).join("")}</select></div>`:""}
+      ${DS.mode==="expire"?`<div class="field"><label for="ds-d">만기</label><select id="ds-d">${[[30,"30일 안"],[60,"60일 안"],[90,"90일 안"],[180,"6개월 안"],[365,"1년 안"]].map(([d,t])=>`<option value="${d}"${DS.days===d?" selected":""}>${t}</option>`).join("")}</select></div>`:""}
     </div>
     <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary" type="button" id="ds-go"${DS.busy?" disabled":""}>${DS.busy?"조회 중…":"조회"}</button><span class="note" id="ds-msg">${E(DS.msg)}</span></div>
-    <p class="note" style="margin:8px 0 0">${DS.mode==="expire"?"보험 종료일이 다가오는 의무가입 시설입니다. 만기 1~2개월 전에 방문해 갱신을 안내하세요.":"보험 가입이 확인되지 않은 의무가입 시설입니다(폐업·휴업 제외). 행정 자료 반영이 늦을 수 있으니 <b>가입 여부를 먼저 확인</b>하세요."} 근거: 재난 및 안전관리 기본법 제76조의5 · 출처: 행정안전부 재난배상책임보험 사업장 정보(공공데이터포털)</p>
+    <p class="note" style="margin:8px 0 0">${DS.mode==="expire"?"보험 종료일이 다가오는 의무가입 시설입니다. 만기 1~2개월 전에 방문해 갱신을 안내하세요. <b>공공데이터에 가입 정보가 등록된 곳만 나옵니다</b>(전국 약 3만 8천 곳, 2026년 12월 확인) — 실제 가입 사업장보다 훨씬 적으니 기간을 넓혀 보세요.":"보험 가입이 확인되지 않은 의무가입 시설입니다(폐업·휴업 제외). 행정 자료 반영이 늦을 수 있으니 <b>가입 여부를 먼저 확인</b>하세요."} 근거: 재난 및 안전관리 기본법 제76조의5 · 출처: 행정안전부 재난배상책임보험 사업장 정보(공공데이터포털)</p>
   </div>
   <div id="ds-out" style="margin-top:14px"></div>`;
   disOut();
@@ -476,9 +476,9 @@ function disOut(){
   if(!r.rows.length){ O.innerHTML=`<div class="panel note">조건에 맞는 사업장이 없습니다.</div>`; return; }
   const last=Math.max(1,Math.ceil((r.total||0)/r.per));
   const saved=new Set(D().shops.map(x=>x.dis).filter(Boolean));
-  O.innerHTML=`<div class="panel"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${r.mode==="expire"?"만기 임박":"미가입"} ${Number(r.total||0).toLocaleString()}곳</b><span class="note">${r.mode==="expire"?"만기일 가까운 순 · ":""}${r.page} / ${last}쪽 · 오늘 남은 조회 ${r.left}회</span></div>${r.capped?`<p class="note" style="margin:6px 0 0">결과가 많아 앞쪽 ${Number(r.total).toLocaleString()}곳만 정렬했습니다. 시·군·구나 도로명으로 좁혀 보세요.</p>`:""}${r.tel===false?`<p class="note" style="margin:6px 0 0">전화번호는 준비 중입니다.</p>`:`<p class="note" style="margin:6px 0 0">전화번호는 카카오 지도에 등록된 가게 번호이며, 못 찾은 곳은 비어 있습니다.</p>`}
+  O.innerHTML=`<div class="panel"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${r.mode==="expire"?"만기 임박":"미가입"} ${Number(r.total||0).toLocaleString()}곳</b><span class="note">${r.mode==="expire"?"만기일 가까운 순 · ":"음식점·숙박 먼저 · "}${r.page} / ${last}쪽 · 오늘 남은 조회 ${r.left}회</span></div>${r.capped?`<p class="note" style="margin:6px 0 0">결과가 많아 앞쪽 ${Number(r.total).toLocaleString()}곳만 정렬했습니다. 시·군·구나 도로명으로 좁혀 보세요.</p>`:""}${r.tel===false?`<p class="note" style="margin:6px 0 0">전화번호는 준비 중입니다.</p>`:`<p class="note" style="margin:6px 0 0">전화번호는 카카오 지도에 등록된 가게 번호이며, 못 찾은 곳은 비어 있습니다.</p>`}
   <div style="overflow-x:auto;margin-top:8px"><table class="tbl"><thead><tr><th>상호</th><th>업종</th><th>주소</th><th>전화번호</th><th>사업자번호</th>${r.mode==="expire"?"<th>보험기간</th>":""}<th></th></tr></thead><tbody>
-  ${r.rows.map((x,i)=>{ const k=x.name+"|"+x.addr; return `<tr><td>${E(x.name)}</td><td>${E(x.biz)}</td><td>${E(x.addr)}</td><td>${x.tel?`<a href="tel:${E(x.tel)}">${E(x.tel)}</a>`:`<span class="note">-</span>`}</td><td>${brnoF(x.brno)}</td>${r.mode==="expire"?`<td>${ymd8(x.start)} ~ <b>${ymd8(x.end)}</b></td>`:""}<td>${saved.has(k)?`<span class="note">저장됨</span>`:`<button class="btn" type="button" data-dsave="${i}">개척 가게에 저장</button>`}</td></tr>`; }).join("")}
+  ${r.rows.map((x,i)=>{ const k=x.name+"|"+x.addr; return `<tr><td>${E(x.name)}</td><td>${E(x.biz)}</td><td>${E(x.addr)}</td><td>${x.tel?`<a href="tel:${E(x.tel)}">${E(x.tel)}</a>`:`<a class="note" href="https://map.kakao.com/?q=${encodeURIComponent(x.name+" "+x.addr.split(/\s+/).slice(1,3).join(" "))}" target="_blank" rel="noopener">지도에서 찾기</a>`}</td><td>${brnoF(x.brno)}</td>${r.mode==="expire"?`<td>${ymd8(x.start)} ~ <b>${ymd8(x.end)}</b></td>`:""}<td>${saved.has(k)?`<span class="note">저장됨</span>`:`<button class="btn" type="button" data-dsave="${i}">개척 가게에 저장</button>`}</td></tr>`; }).join("")}
   </tbody></table></div>
   <div class="row" style="margin-top:10px;gap:8px;justify-content:center"><button class="btn" type="button" data-dpg="-1"${r.page<=1?" disabled":""}>이전</button><button class="btn" type="button" data-dpg="1"${r.page>=last?" disabled":""}>다음</button></div></div>`;
 }
