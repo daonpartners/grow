@@ -476,9 +476,9 @@ function disOut(){
   if(!r.rows.length){ O.innerHTML=`<div class="panel note">조건에 맞는 사업장이 없습니다.</div>`; return; }
   const last=Math.max(1,Math.ceil((r.total||0)/r.per));
   const saved=new Set(D().shops.map(x=>x.dis).filter(Boolean));
-  O.innerHTML=`<div class="panel"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${r.mode==="expire"?"만기 임박":"미가입"} ${Number(r.total||0).toLocaleString()}곳</b><span class="note">${r.page} / ${last}쪽 · 오늘 남은 조회 ${r.left}회</span></div>
-  <div style="overflow-x:auto;margin-top:8px"><table class="tbl"><thead><tr><th>상호</th><th>업종</th><th>주소</th><th>사업자번호</th>${r.mode==="expire"?"<th>보험기간</th>":""}<th></th></tr></thead><tbody>
-  ${r.rows.map((x,i)=>{ const k=x.name+"|"+x.addr; return `<tr><td>${E(x.name)}</td><td>${E(x.biz)}</td><td>${E(x.addr)}</td><td>${brnoF(x.brno)}</td>${r.mode==="expire"?`<td>${ymd8(x.start)} ~ <b>${ymd8(x.end)}</b></td>`:""}<td>${saved.has(k)?`<span class="note">저장됨</span>`:`<button class="btn" type="button" data-dsave="${i}">개척 가게에 저장</button>`}</td></tr>`; }).join("")}
+  O.innerHTML=`<div class="panel"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${r.mode==="expire"?"만기 임박":"미가입"} ${Number(r.total||0).toLocaleString()}곳</b><span class="note">${r.mode==="expire"?"만기일 가까운 순 · ":""}${r.page} / ${last}쪽 · 오늘 남은 조회 ${r.left}회</span></div>${r.capped?`<p class="note" style="margin:6px 0 0">결과가 많아 앞쪽 ${Number(r.total).toLocaleString()}곳만 정렬했습니다. 시·군·구나 도로명으로 좁혀 보세요.</p>`:""}${r.tel===false?`<p class="note" style="margin:6px 0 0">전화번호는 준비 중입니다.</p>`:`<p class="note" style="margin:6px 0 0">전화번호는 카카오 지도에 등록된 가게 번호이며, 못 찾은 곳은 비어 있습니다.</p>`}
+  <div style="overflow-x:auto;margin-top:8px"><table class="tbl"><thead><tr><th>상호</th><th>업종</th><th>주소</th><th>전화번호</th><th>사업자번호</th>${r.mode==="expire"?"<th>보험기간</th>":""}<th></th></tr></thead><tbody>
+  ${r.rows.map((x,i)=>{ const k=x.name+"|"+x.addr; return `<tr><td>${E(x.name)}</td><td>${E(x.biz)}</td><td>${E(x.addr)}</td><td>${x.tel?`<a href="tel:${E(x.tel)}">${E(x.tel)}</a>`:`<span class="note">-</span>`}</td><td>${brnoF(x.brno)}</td>${r.mode==="expire"?`<td>${ymd8(x.start)} ~ <b>${ymd8(x.end)}</b></td>`:""}<td>${saved.has(k)?`<span class="note">저장됨</span>`:`<button class="btn" type="button" data-dsave="${i}">개척 가게에 저장</button>`}</td></tr>`; }).join("")}
   </tbody></table></div>
   <div class="row" style="margin-top:10px;gap:8px;justify-content:center"><button class="btn" type="button" data-dpg="-1"${r.page<=1?" disabled":""}>이전</button><button class="btn" type="button" data-dpg="1"${r.page>=last?" disabled":""}>다음</button></div></div>`;
 }
@@ -495,7 +495,7 @@ function disSave(i){
   const x=DS.res&&DS.res.rows[i]; if(!x) return;
   const biz=/음식점/.test(x.biz)?"식당·카페":/숙박|민박/.test(x.biz)?"숙박":"기타";
   const note=DS.res.mode==="expire"?`재난배상 만기 ${ymd8(x.end)}`:"재난배상 미가입 명단(가입 여부 확인 필요)";
-  D().shops.unshift({id:"s"+Date.now().toString(36),name:x.name||"(상호 없음)",biz,area:x.addr,owner:"",phone:"",place:"",stage:"후보",created:td(),diag:[],dis:x.name+"|"+x.addr,brno:x.brno,log:[{date:td(),text:note+(x.brno?` · 사업자 ${brnoF(x.brno)}`:"")}]});
+  D().shops.unshift({id:"s"+Date.now().toString(36),name:x.name||"(상호 없음)",biz,area:x.addr,owner:"",phone:x.tel||"",place:"",stage:"후보",created:td(),diag:[],dis:x.name+"|"+x.addr,brno:x.brno,log:[{date:td(),text:note+(x.brno?` · 사업자 ${brnoF(x.brno)}`:"")}]});
   try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){}
   disOut();
 }
