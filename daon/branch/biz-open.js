@@ -483,6 +483,7 @@ function vDis(){
       <div class="field"><label for="ds-g">시·군·구</label><input id="ds-g" value="${E(DS.gu)}" placeholder="예) 유성구, 아산시" maxlength="20"></div>
       <div class="field"><label for="ds-r">도로명 (선택)</label><input id="ds-r" value="${E(DS.road)}" placeholder="예) 한밭대로" maxlength="30"></div>
       <div class="field"><label for="ds-t">업종</label><select id="ds-t">${DTP.map(([v,t])=>`<option value="${v}"${DS.tp===v?" selected":""}>${t}</option>`).join("")}</select></div>
+      <div class="field"><label for="ds-pp">한 쪽에</label><select id="ds-pp">${[30,100].map(n=>`<option value="${n}"${(DS.per||100)===n?" selected":""}>${n}곳</option>`).join("")}</select></div>
       ${DS.mode==="expire"?`<div class="field"><label for="ds-d">만기</label><select id="ds-d">${[[30,"30일 안"],[60,"60일 안"],[90,"90일 안"],[180,"6개월 안"],[365,"1년 안"]].map(([d,t])=>`<option value="${d}"${DS.days===d?" selected":""}>${t}</option>`).join("")}</select></div>`:""}
     </div>
     <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary" type="button" id="ds-go"${DS.busy?" disabled":""}>${DS.busy?"조회 중…":"조회"}</button><span class="note" id="ds-msg">${E(DS.msg)}</span></div>
@@ -495,30 +496,67 @@ function disOut(){
   const O=$("#ds-out"); if(!O) return; const r=DS.res;
   if(!r){ O.innerHTML=""; return; }
   if(!r.rows.length){ O.innerHTML=`<div class="panel note">조건에 맞는 사업장이 없습니다.</div>`; return; }
-  const last=Math.max(1,Math.ceil((r.total||0)/r.per));
+  const last=Math.max(1,Math.ceil((r.total||0)/r.per)), ex=r.mode==="expire";
   const saved=new Set(D().shops.map(x=>x.dis).filter(Boolean));
-  O.innerHTML=`<div class="panel"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${r.mode==="expire"?"만기 임박":"미가입"} ${Number(r.total||0).toLocaleString()}곳</b><span class="note">${r.mode==="expire"?"만기일 가까운 순 · ":"음식점·숙박 먼저 · "}${r.page} / ${last}쪽 · 오늘 남은 조회 ${r.left}회</span></div>${r.capped?`<p class="note" style="margin:6px 0 0">결과가 많아 앞쪽 ${Number(r.total).toLocaleString()}곳만 정렬했습니다. 시·군·구나 도로명으로 좁혀 보세요.</p>`:""}${r.tel===false?`<p class="note" style="margin:6px 0 0">전화번호는 준비 중입니다.</p>`:`<p class="note" style="margin:6px 0 0">전화번호는 카카오 지도에 등록된 가게 번호이며, 못 찾은 곳은 비어 있습니다.</p>`}
-  <div style="overflow-x:auto;margin-top:8px"><table class="tbl"><thead><tr><th>상호</th><th>업종</th><th>주소</th><th>전화번호</th><th>사업자번호</th>${r.mode==="expire"?"<th>보험기간</th>":""}<th></th></tr></thead><tbody>
-  ${r.rows.map((x,i)=>{ const k=x.name+"|"+x.addr; return `<tr><td>${E(x.name)}</td><td>${E(x.biz)}</td><td>${E(x.addr)}</td><td>${x.tel?`<a href="tel:${E(x.tel)}">${E(x.tel)}</a>`:`<a class="note" href="https://map.kakao.com/?q=${encodeURIComponent(x.name+" "+x.addr.split(/\s+/).slice(1,3).join(" "))}" target="_blank" rel="noopener">지도에서 찾기</a>`}</td><td>${brnoF(x.brno)}</td>${r.mode==="expire"?`<td>${ymd8(x.start)} ~ <b>${ymd8(x.end)}</b></td>`:""}<td>${saved.has(k)?`<span class="note">저장됨</span>`:`<button class="btn" type="button" data-dsave="${i}">개척 가게에 저장</button>`}</td></tr>`; }).join("")}
+  DS.sel=DS.sel||new Set();
+  const map=x=>`https://map.kakao.com/?q=${encodeURIComponent(x.name+" "+x.addr.split(/\s+/).slice(1,3).join(" "))}`;
+  const bsC=s=>!s?"":/계속/.test(s)?"ok":/휴업/.test(s)?"warn":"ex";
+  const nSel=r.rows.filter((x,i)=>DS.sel.has(i)&&!saved.has(x.name+"|"+x.addr)).length;
+  O.innerHTML=`<style>
+    .xl-wrap{overflow:auto;max-height:70vh;border:1px solid #cfd8d3;border-radius:6px;background:#fff}
+    .xl{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+    .xl th,.xl td{border:1px solid #dfe5e1;padding:6px 8px;text-align:left;vertical-align:middle}
+    .xl thead th{position:sticky;top:0;background:#eef3f0;font-weight:700;z-index:1}
+    .xl tbody tr:nth-child(even) td{background:#fafcfb}.xl tbody tr:hover td{background:#eef7f2}
+    .xl td.n{color:#8a958f;text-align:right;width:1%}.xl td.c,.xl th.c{width:1%;text-align:center}
+    .xl td.addr{white-space:normal;min-width:220px}.xl .sv{color:#0f7a5f;font-weight:700}
+  </style>
+  <div class="panel"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${ex?"만기 임박":"미가입"} ${Number(r.total||0).toLocaleString()}곳</b><span class="note">${ex?"만기일 가까운 순":"음식점·숙박 먼저"} · ${r.page} / ${last}쪽 · 오늘 남은 조회 ${r.left}회</span></div>
+  ${r.capped?`<p class="note" style="margin:6px 0 0">결과가 많아 앞쪽 ${Number(r.total).toLocaleString()}곳만 정렬했습니다. 시·군·구나 도로명으로 좁혀 보세요.</p>`:""}
+  <div class="row" style="margin:10px 0 8px;gap:8px;flex-wrap:wrap;align-items:center">
+    <button class="btn primary" type="button" id="ds-savesel"${nSel?"":" disabled"}>선택 ${nSel}곳 개척 가게에 저장</button>
+    <button class="btn" type="button" id="ds-xls">엑셀로 받기 (이 쪽 ${r.rows.length}곳)</button>
+    <span class="note">전화번호: ${r.tel===false?"자동 연결 준비 중 — [지도]로 확인":"카카오 지도 등록 번호(없으면 빈칸)"} · 영업상태: ${r.bsOk===false?"국세청 조회 사용 신청 필요":"사업자번호 있는 곳만 국세청 확인"} · 대표자명은 공개 자료가 없어 방문 시 확인</span>
+  </div>
+  <div class="xl-wrap"><table class="xl"><thead><tr><th class="c"><input type="checkbox" id="ds-all" aria-label="이 쪽 전체 선택"></th><th>#</th><th>상호</th><th>업종</th><th>주소</th><th>전화번호</th><th>사업자번호</th><th>영업상태</th>${ex?"<th>보험 시작</th><th>보험 만기</th>":""}<th>저장</th></tr></thead><tbody>
+  ${r.rows.map((x,i)=>{ const k=x.name+"|"+x.addr, sv=saved.has(k); return `<tr><td class="c">${sv?"":`<input type="checkbox" data-dsel="${i}"${DS.sel.has(i)?" checked":""} aria-label="${E(x.name)} 선택">`}</td><td class="n">${(r.page-1)*r.per+i+1}</td><td><b>${E(x.name)}</b></td><td>${E(x.biz)}</td><td class="addr">${E(x.addr)}</td><td>${x.tel?`<a href="tel:${E(x.tel)}">${E(x.tel)}</a>`:`<a class="note" href="${map(x)}" target="_blank" rel="noopener">지도</a>`}</td><td>${brnoF(x.brno)}</td><td>${x.bs?`<span class="pill ${bsC(x.bs)}">${E(x.bs)}</span>`:`<span class="note">${(x.st&&x.st!=="null")?E(x.st):"-"}</span>`}</td>${ex?`<td>${ymd8(x.start)}</td><td><b>${ymd8(x.end)}</b></td>`:""}<td>${sv?`<span class="sv">저장됨</span>`:`<button class="btn sm" type="button" data-dsave="${i}">저장</button>`}</td></tr>`; }).join("")}
   </tbody></table></div>
   <div class="row" style="margin-top:10px;gap:8px;justify-content:center"><button class="btn" type="button" data-dpg="-1"${r.page<=1?" disabled":""}>이전</button><button class="btn" type="button" data-dpg="1"${r.page>=last?" disabled":""}>다음</button></div></div>`;
+  const all=$("#ds-all"); if(all){ const can=r.rows.map((x,i)=>i).filter(i=>!saved.has(r.rows[i].name+"|"+r.rows[i].addr)); all.checked=can.length>0&&can.every(i=>DS.sel.has(i)); }
 }
-function disRead(){ const v=id=>{const x=$(id);return x?x.value:"";}; DS.sido=v("#ds-s"); DS.gu=v("#ds-g").trim(); DS.road=v("#ds-r").trim(); DS.tp=v("#ds-t"); if($("#ds-d")) DS.days=+v("#ds-d")||60; }
+function disXls(){
+  const r=DS.res; if(!r||!r.rows.length) return; const ex=r.mode==="expire";
+  const head=["상호","업종","주소","전화번호","사업자번호","영업상태"].concat(ex?["보험 시작","보험 만기"]:[]);
+  const q=v=>{ v=String(v==null?"":v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+  const lines=[head.join(",")].concat(r.rows.map(x=>[x.name,x.biz,x.addr,x.tel||"",x.brno?brnoF(x.brno):"",x.bs||((x.st&&x.st!=="null")?x.st:"")].concat(ex?[ymd8(x.start),ymd8(x.end)]:[]).map(q).join(",")));
+  const blob=new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`재난배상_${ex?"만기임박":"미가입"}_${(DS.sido||"").slice(0,2)}${DS.gu||""}_${td()}_${r.page}쪽.csv`; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+}
+function disRead(){ const v=id=>{const x=$(id);return x?x.value:"";}; DS.sido=v("#ds-s"); DS.gu=v("#ds-g").trim(); DS.road=v("#ds-r").trim(); DS.tp=v("#ds-t"); if($("#ds-d")) DS.days=+v("#ds-d")||60; DS.per=+v("#ds-pp")||100; }
 async function disGo(page){
   if(DS.busy) return; disRead(); if(!DS.sido){ DS.msg="시·도를 고르세요."; vDis(); return; }
   DS.busy=true; DS.msg=""; vDis();
-  const r=await disApi({action:"ndms",mode:DS.mode,sido:DS.sido,gu:DS.gu,road:DS.road,tpbiz:DS.tp,days:DS.days,page:page||1});
+  const r=await disApi({action:"ndms",mode:DS.mode,sido:DS.sido,gu:DS.gu,road:DS.road,tpbiz:DS.tp,days:DS.days,per:DS.per||100,page:page||1});
   DS.busy=false;
-  if(r&&r.ok){ DS.res=r; DS.page=r.page; DS.msg=""; } else { DS.msg=(r&&r.message)||"조회하지 못했습니다."; }
+  if(r&&r.ok){ DS.res=r; DS.page=r.page; DS.msg=""; DS.sel=new Set(); } else { DS.msg=(r&&r.message)||"조회하지 못했습니다."; }
   vDis();
 }
-function disSave(i){
+function disSave(i, many){
   const x=DS.res&&DS.res.rows[i]; if(!x) return;
+  const k=x.name+"|"+x.addr; if(D().shops.some(s=>s.dis===k)) return;
   const biz=/음식점/.test(x.biz)?"식당·카페":/숙박|민박/.test(x.biz)?"숙박":"기타";
   const note=DS.res.mode==="expire"?`재난배상 만기 ${ymd8(x.end)}`:"재난배상 미가입 명단(가입 여부 확인 필요)";
-  D().shops.unshift({id:"s"+Date.now().toString(36),name:x.name||"(상호 없음)",biz,area:x.addr,owner:"",phone:x.tel||"",place:"",stage:"후보",created:td(),diag:[],dis:x.name+"|"+x.addr,brno:x.brno,log:[{date:td(),text:note+(x.brno?` · 사업자 ${brnoF(x.brno)}`:"")}]});
+  D().shops.unshift({id:"s"+Date.now().toString(36)+i,name:x.name||"(상호 없음)",biz,area:x.addr,owner:"",phone:x.tel||"",place:"",stage:"후보",created:td(),diag:[],dis:k,brno:x.brno,bs:x.bs?{stt:x.bs,at:td()}:undefined,log:[{date:td(),text:note+(x.brno?` · 사업자 ${brnoF(x.brno)}`:"")+(x.bs?` · ${x.bs}`:"")}]});
+  if(DS.sel) DS.sel.delete(i);
+  if(many) return;
   try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){}
   disOut();
+}
+function disSaveSel(){
+  const ids=[...(DS.sel||[])].sort((a,b)=>b-a); if(!ids.length) return;
+  ids.forEach(i=>disSave(i,true));
+  try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){}
+  disOut(); const m=$("#ds-msg"); if(m) m.textContent=ids.length+"곳을 개척 가게에 저장했습니다.";
 }
 
 function vFund(){
@@ -540,6 +578,10 @@ document.addEventListener("click",e=>{
   if(t.closest("#ds-go")) return disGo(1);
   const dp=t.closest("[data-dpg]"); if(dp&&DS.res) return disGo(DS.res.page+(+dp.dataset.dpg));
   const dv=t.closest("[data-dsave]"); if(dv) return disSave(+dv.dataset.dsave);
+  if(t.closest("#ds-savesel")) return disSaveSel();
+  if(t.closest("#ds-xls")) return disXls();
+  const ck=t.closest("[data-dsel]"); if(ck){ DS.sel=DS.sel||new Set(); ck.checked?DS.sel.add(+ck.dataset.dsel):DS.sel.delete(+ck.dataset.dsel); disOut(); return; }
+  if(t.id==="ds-all"){ DS.sel=DS.sel||new Set(); const sv=new Set(D().shops.map(x=>x.dis)); (DS.res?DS.res.rows:[]).forEach((x,i)=>{ if(sv.has(x.name+"|"+x.addr)) return; t.checked?DS.sel.add(i):DS.sel.delete(i); }); disOut(); return; }
   const b=t.closest("[data-bot]"); if(b){ if(b.dataset.bot==="shops"&&TAB==="shops") CUR=null; TAB=b.dataset.bot; render(); return; }
   if(t.closest("#bo-add")) return addShop();
   const bs1=t.closest("[data-bobs]"); if(bs1){ const s=shopBy(bs1.dataset.bobs); if(!s) return; s.brno=($("#bo-brno").value||"").replace(/\D/g,"").slice(0,10);
