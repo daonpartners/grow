@@ -31,6 +31,7 @@ const INFO=[["hours","영업시간·휴무일"],["menu","메뉴·가격"],["phot
 
 function D(){ try{ if(!ME.bo||!Array.isArray(ME.bo.shops)) ME.bo={shops:[]}; return ME.bo; }catch(e){ window.__BO=window.__BO||{shops:[]}; return window.__BO; } }
 const shopBy=id=>D().shops.find(s=>s.id===id);
+let SF_STAGE="";
 let TAB="shops", CUR=null, DI=null; /* DI: 진단 입력 중인 가게 id */
 
 /* ---------- 틀 ---------- */
@@ -49,38 +50,38 @@ function vShops(){
   const B=$("#bo-body"), L=D().shops;
   const cnt=k=>L.filter(s=>s.stage===k).length;
   if(CUR&&shopBy(CUR)) return vShop(shopBy(CUR));
-  B.innerHTML=`<div class="bo-kpis">${STAGES.slice(0,6).map(([k,d])=>`<div class="kpi"><span>${k}</span><b>${cnt(k)}<small>곳</small></b></div>`).join("")}</div>
-  <div class="panel" style="margin-top:14px">
-    <h2 style="margin:0 0 10px">가게 추가</h2>
-    <div class="fgrid">
-      <div class="field"><label for="bo-n">상호</label><input id="bo-n" placeholder="예) 다온식당" maxlength="40"></div>
-      <div class="field"><label for="bo-b">업종</label><select id="bo-b">${BIZ.map(b=>`<option>${b}</option>`).join("")}</select></div>
-      <div class="field"><label for="bo-a">지역·주소</label><input id="bo-a" placeholder="예) 아산시 탕정면" maxlength="80"></div>
-      <div class="field"><label for="bo-o">사장님 이름</label><input id="bo-o" maxlength="20" placeholder="선택"></div>
-      <div class="field"><label for="bo-p">사장님 연락처</label><input id="bo-p" inputmode="tel" maxlength="13" placeholder="선택"></div>
-      <div class="field"><label for="bo-u">네이버 플레이스 주소</label><input id="bo-u" placeholder="선택" maxlength="300"></div>
-      <div class="field"><label for="bo-r">사업자번호</label><input id="bo-r" inputmode="numeric" maxlength="12" placeholder="선택 · 휴·폐업 확인용"></div>
+  const F=SF_STAGE;
+  B.innerHTML=`<div class="bo-chips"><button class="bo-chip" type="button" data-bofl="" aria-pressed="${!F}">전체 <b>${L.length}</b></button>${STAGES.map(([k,d])=>`<button class="bo-chip${cnt(k)?"":" zero"}" type="button" data-bofl="${k}" aria-pressed="${F===k}" title="${d}">${k} <b>${cnt(k)}</b></button>`).join("")}</div>
+  <div class="panel" style="margin-top:10px;padding:10px 12px">
+    <div class="bo-bar">
+      <span class="bo-sec">+ 가게 추가</span>
+      <input id="bo-n" placeholder="상호 *" maxlength="40" style="width:140px" aria-label="상호">
+      <select id="bo-b" style="width:120px" aria-label="업종">${BIZ.map(b=>`<option>${b}</option>`).join("")}</select>
+      <input id="bo-a" placeholder="지역·주소" maxlength="80" style="width:170px" aria-label="지역·주소">
+      <input id="bo-o" placeholder="사장님" maxlength="20" style="width:80px" aria-label="사장님 이름">
+      <input id="bo-p" placeholder="연락처" inputmode="tel" maxlength="13" style="width:120px" aria-label="연락처">
+      <input id="bo-r" placeholder="사업자번호" inputmode="numeric" maxlength="12" style="width:115px" aria-label="사업자번호">
+      <input id="bo-u" placeholder="네이버 플레이스 주소" maxlength="300" style="width:150px" aria-label="네이버 플레이스 주소">
+      <button class="btn primary" type="button" id="bo-add">추가</button><span class="note" id="bo-msg"></span>
     </div>
-    <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary" type="button" id="bo-add">추가</button><span class="note" id="bo-msg"></span></div>
-    
   </div>
-  <div class="panel" style="margin-top:14px">
-    <div class="row between" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0">개척 가게 ${L.length}곳</h2><button class="btn sm" type="button" id="bo-bsall" title="사업자번호를 넣은 가게만 국세청에 휴·폐업 여부를 확인합니다">휴·폐업 일괄 확인</button><span class="note" id="bo-bsmsg"></span><input id="bo-q" placeholder="상호·지역 검색" style="max-width:220px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)"></div>
-    <div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>상호</th><th>업종</th><th>지역</th><th>영업상태</th><th>단계</th><th>진단</th><th>최근 기록</th></tr></thead><tbody id="bo-list"></tbody></table></div>
+  <div class="panel" style="margin-top:10px;padding:10px 12px">
+    <div class="bo-bar"><span class="bo-sec">${F?E(F)+" ":""}가게 목록</span><input id="bo-q" placeholder="상호·지역 검색" style="width:180px" aria-label="검색"><button class="btn sm" type="button" id="bo-bsall" title="사업자번호를 넣은 가게만 국세청에 휴·폐업 여부를 확인합니다">휴·폐업 일괄 확인</button><span class="note" id="bo-bsmsg"></span><span class="note" style="margin-left:auto">줄을 누르면 상세 화면</span></div>
+    <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>상호</th><th>업종</th><th>지역</th><th>연락처</th><th>영업상태</th><th>단계</th><th>최근 기록</th></tr></thead><tbody id="bo-list"></tbody></table></div>
   </div>`;
   list();
 }
 function list(){
-  const q=(($("#bo-q")||{}).value||"").trim(), L=D().shops.filter(s=>!q||(s.name+" "+(s.area||"")).includes(q));
+  const q=(($("#bo-q")||{}).value||"").trim(), L=D().shops.filter(s=>(!SF_STAGE||s.stage===SF_STAGE)&&(!q||(s.name+" "+(s.area||"")+" "+(s.phone||"")).includes(q)));
   const tb=$("#bo-list"); if(!tb) return;
   tb.innerHTML=L.length?L.map(s=>{ const lg=(s.log||[])[0];
-    return `<tr><td><button class="lnk" type="button" data-boopen="${s.id}"><b>${E(s.name)}</b></button></td><td>${E(s.biz)}</td><td>${E(s.area||"")}</td><td>${bsPill(s)}</td><td><span class="pill ${s.stage==="보류"?"ex":s.stage==="후보"?"warn":"ok"}">${E(s.stage)}</span></td><td class="num">${(s.diag||[]).length}회</td><td class="note">${lg?E(lg.date+" "+lg.text):""}</td></tr>`; }).join("")
-    :`<tr><td colspan="7" class="empty">아직 가게가 없습니다. 위에서 추가하세요.</td></tr>`;
+    return `<tr data-boopen="${s.id}"><td><b>${E(s.name)}</b>${s.ins&&s.ins.end?` <span class="pill ${daysTo(s.ins.end)!=null&&daysTo(s.ins.end)<=60?"warn":"ok"}" title="놀이시설 보험 만기">만기 ${E(s.ins.end.slice(2))}</span>`:""}</td><td>${E(s.biz)}</td><td>${E(s.area||"")}</td><td>${s.phone?`<a href="tel:${E(s.phone.replace(/\D/g,""))}" onclick="event.stopPropagation()">${E(s.phone)}</a>`:""}</td><td>${bsPill(s)}</td><td><span class="pill ${s.stage==="보류"?"ex":s.stage==="후보"?"warn":"ok"}">${E(s.stage)}</span></td><td class="note">${lg?E(lg.date+" "+lg.text):""}</td></tr>`; }).join("")
+    :`<tr><td colspan="7" class="empty">${SF_STAGE?"이 단계의 가게가 없습니다.":"아직 가게가 없습니다. 위 한 줄에 상호를 넣고 [추가]를 누르세요."}</td></tr>`;
 }
 function addShop(){
   const n=$("#bo-n").value.trim(); if(!n){ $("#bo-msg").textContent="상호를 입력하세요."; return; }
   const s={id:"s"+Date.now().toString(36),name:n,biz:$("#bo-b").value,area:$("#bo-a").value.trim(),owner:$("#bo-o").value.trim(),phone:$("#bo-p").value.trim(),place:$("#bo-u").value.trim(),brno:$("#bo-r").value.replace(/\D/g,"").slice(0,10),stage:"후보",created:td(),diag:[],log:[{date:td(),text:"후보 등록"}]};
-  D().shops.unshift(s); $("#bo-msg").textContent=n+" 추가됨"; ["#bo-n","#bo-a","#bo-o","#bo-p","#bo-u","#bo-r"].forEach(x=>$(x).value=""); list(); vShopsKpi();
+  D().shops.unshift(s); $("#bo-msg").textContent=n+" 추가됨"; ["#bo-n","#bo-a","#bo-o","#bo-p","#bo-u","#bo-r"].forEach(x=>$(x).value=""); vShops(); const mm=$("#bo-msg"); if(mm) mm.textContent=n+" 추가됨"; try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){}
 }
 /* ---------- 사업자 휴·폐업 확인 (국세청 사업자등록 상태조회, 2026-12-02) ---------- */
 function brnoF2(s){ s=String(s||"").replace(/\D/g,""); return s.length===10?s.slice(0,3)+"-"+s.slice(3,5)+"-"+s.slice(5):s; }
@@ -739,6 +740,7 @@ document.addEventListener("click",e=>{
   const ins=t.closest("[data-boins]"); if(ins){ const s=shopBy(ins.dataset.boins); if(!s) return; const co=($("#bo-insco").value||"").trim().slice(0,20), en=fmt8($("#bo-insend").value); s.ins={co,end:en,at:td()}; (s.log=s.log||[]).unshift({date:td(),text:`놀이시설 보험 ${co||"보험사 미입력"} · 만기 ${en||"-"}`}); try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){} vShop(s); return; }
   const ck=t.closest("[data-dsel]"); if(ck){ DS.sel=DS.sel||new Set(); ck.checked?DS.sel.add(+ck.dataset.dsel):DS.sel.delete(+ck.dataset.dsel); disOut(); return; }
   if(t.id==="ds-all"){ DS.sel=DS.sel||new Set(); const sv=new Set(D().shops.map(x=>x.dis)); (DS.res?DS.res.rows:[]).forEach((x,i)=>{ if(sv.has(x.name+"|"+x.addr)) return; t.checked?DS.sel.add(i):DS.sel.delete(i); }); disOut(); return; }
+  const fl=t.closest("[data-bofl]"); if(fl){ SF_STAGE=fl.dataset.bofl; vShops(); return; }
   const b=t.closest("[data-bot]"); if(b){ if(b.dataset.bot==="shops"&&TAB==="shops") CUR=null; TAB=b.dataset.bot; render(); return; }
   if(t.closest("#bo-add")) return addShop();
   const bs1=t.closest("[data-bobs]"); if(bs1){ const s=shopBy(bs1.dataset.bobs); if(!s) return; s.brno=($("#bo-brno").value||"").replace(/\D/g,"").slice(0,10);
@@ -803,6 +805,20 @@ const css=document.createElement("style"); css.textContent=`
 .bo-rule b{color:inherit}
 .bo-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 @media(max-width:900px){.bo-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* 2026-12-02 화면 정리: 작게·한 줄·누르기 쉽게 */
+#bo-root .tabs{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+#bo-root .tabs .btn{flex:0 0 auto;min-height:38px;padding:0 14px;font-size:14px;border-radius:999px;white-space:nowrap}
+#bo-root .bo-rule{margin-top:8px;padding:6px 12px;font-size:12.5px}
+.bo-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bo-bar input,.bo-bar select{height:38px;padding:0 10px;border:1px solid var(--line,#d7dfda);border-radius:8px;background:var(--surface,#fff);font-size:14px;min-width:0}
+.bo-bar .btn{min-height:38px;padding:0 14px}
+.bo-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bo-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border:1px solid var(--line,#d7dfda);border-radius:999px;background:var(--surface,#fff);font-size:14px;cursor:pointer;color:inherit}
+.bo-chip b{font-size:15px}.bo-chip:hover{border-color:var(--accent,#0f7a5f)}
+.bo-chip[aria-pressed="true"]{background:var(--accent,#0f7a5f);border-color:var(--accent,#0f7a5f);color:#fff}
+.bo-chip.zero{opacity:.55}
+.bo-sec{font-size:15px;font-weight:700;margin:0}
+#bo-list tr{cursor:pointer}#bo-list tr:hover td{background:#eef7f2}
 .bo-log{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:14px}
 .bo-log li{padding:6px 0;border-bottom:1px solid var(--line)}
 .bo-chk{padding:8px 0;border-bottom:1px solid var(--line);gap:10px;flex-wrap:wrap}
