@@ -536,8 +536,8 @@ function disOut(){
     <button class="btn" type="button" id="ds-xls">엑셀로 받기 (이 쪽 ${r.rows.length}곳)</button>
     <span class="note">전화번호: ${r.tel===false?"자동 연결 준비 중 — [지도]로 확인":"카카오 지도 등록 번호(없으면 빈칸)"} · 영업상태: ${r.bsOk===false?"국세청 조회 사용 신청 필요":"사업자번호 있는 곳만 국세청 확인"} · 대표자명은 공개 자료가 없어 방문 시 확인</span>
   </div>
-  <div class="xl-wrap"><table class="xl"><thead><tr><th class="c"><input type="checkbox" id="ds-all" aria-label="이 쪽 전체 선택"></th><th>#</th><th>상호</th><th>업종</th><th>주소</th><th>전화번호</th><th>사업자번호</th><th>영업상태</th>${ex?"<th>보험 시작</th><th>보험 만기</th>":""}<th>저장</th></tr></thead><tbody>
-  ${r.rows.map((x,i)=>{ const k=x.name+"|"+x.addr, sv=saved.has(k); return `<tr><td class="c">${sv?"":`<input type="checkbox" data-dsel="${i}"${DS.sel.has(i)?" checked":""} aria-label="${E(x.name)} 선택">`}</td><td class="n">${(r.page-1)*r.per+i+1}</td><td><b>${E(x.name)}</b></td><td>${E(x.biz)}</td><td class="addr">${E(x.addr)}</td><td>${x.tel?`<a href="tel:${E(x.tel)}">${E(x.tel)}</a>`:`<a class="note" href="${map(x)}" target="_blank" rel="noopener">지도</a>`}</td><td>${brnoF(x.brno)}</td><td>${x.bs?`<span class="pill ${bsC(x.bs)}">${E(x.bs)}</span>`:`<span class="note">${(x.st&&x.st!=="null")?E(x.st):"-"}</span>`}</td>${ex?`<td>${ymd8(x.start)}</td><td><b>${ymd8(x.end)}</b></td>`:""}<td>${sv?`<span class="sv">저장됨</span>`:`<button class="btn sm" type="button" data-dsave="${i}">저장</button>`}</td></tr>`; }).join("")}
+  <div class="xl-wrap"><table class="xl fit"><thead><tr><th class="c"><input type="checkbox" id="ds-all" aria-label="이 쪽 전체 선택"></th><th>#</th><th>상호</th><th>주소</th><th>전화</th><th style="width:170px">사업자번호</th><th>영업상태</th>${ex?"<th>보험 만기</th>":""}<th>저장</th></tr></thead><tbody>
+  ${r.rows.map((x,i)=>{ const k=x.name+"|"+x.addr, sv=saved.has(k); return `<tr><td class="c">${sv?"":`<input type="checkbox" data-dsel="${i}"${DS.sel.has(i)?" checked":""} aria-label="${E(x.name)} 선택">`}</td><td class="n">${(r.page-1)*r.per+i+1}</td><td><b>${E(x.name)}</b><span class="sub">${E(x.biz)}</span></td><td>${E(x.addr)}</td><td class="nw">${x.tel?`<a href="tel:${E(x.tel)}">${E(x.tel)}</a>`:`<a class="note" href="${map(x)}" target="_blank" rel="noopener">지도</a>`}</td><td class="nw">${x.brno&&!x.brnoIn?brnoF(x.brno):`<input class="pf-in" data-dsbn="${i}" inputmode="numeric" maxlength="12" value="${E(x.brnoIn?brnoF(x.brno):"")}" placeholder="번호 입력" style="width:104px;min-width:0"> <button class="btn sm" type="button" data-dsbs="${i}">조회</button>`}</td><td class="nw">${x.bs?`<span class="pill ${bsC(x.bs)}">${E(x.bs)}</span>`:`<span class="note">${(x.st&&x.st!=="null")?E(x.st):"-"}</span>`}</td>${ex?`<td class="nw"><b>${ymd8(x.end)}</b><span class="sub">${ymd8(x.start)} 시작</span></td>`:""}<td class="nw">${sv?`<span class="sv">저장됨</span>`:`<button class="btn sm" type="button" data-dsave="${i}">저장</button>`}</td></tr>`; }).join("")}
   </tbody></table></div>
   <div class="row" style="margin-top:10px;gap:8px;justify-content:center"><button class="btn" type="button" data-dpg="-1"${r.page<=1?" disabled":""}>이전</button><button class="btn" type="button" data-dpg="1"${r.page>=last?" disabled":""}>다음</button></div></div>`;
   const all=$("#ds-all"); if(all){ const can=r.rows.map((x,i)=>i).filter(i=>!saved.has(r.rows[i].name+"|"+r.rows[i].addr)); all.checked=can.length>0&&can.every(i=>DS.sel.has(i)); }
@@ -575,6 +575,17 @@ function disSaveSel(){
   ids.forEach(i=>disSave(i,true));
   try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){}
   disOut(); const m=$("#ds-msg"); if(m) m.textContent=ids.length+"곳을 개척 가게에 저장했습니다.";
+}
+/* 2026-12-03: 공공자료에 사업자번호가 없는 줄(음식점·숙박 등)은 설계사가 번호를 넣고 바로 국세청 휴·폐업 조회 */
+async function disBno(i,btn){
+  const x=DS.res&&DS.res.rows[i]; if(!x) return; const inp=document.querySelector(`[data-dsbn="${i}"]`);
+  const no=((inp&&inp.value)||"").replace(/\D/g,""); if(no.length!==10){ alert("사업자번호 10자리를 넣어 주세요."); if(inp) inp.focus(); return; }
+  btn.disabled=true; btn.textContent="…";
+  const r=await disApi({action:"bizstatus",b_no:[no]});
+  if(r&&r.ok&&r.rows&&r.rows[0]){ x.brno=no; x.brnoIn=true; x.bs=r.rows[0].stt||"확인 불가"; DS.res.left=r.left;
+    const sh=D().shops.find(s=>s.dis===x.name+"|"+x.addr); if(sh){ sh.brno=no; sh.bs={stt:x.bs,tax:r.rows[0].tax||"",end:r.rows[0].end||"",at:td()}; try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){} }
+    disOut(); }
+  else { btn.disabled=false; btn.textContent="조회"; alert((r&&r.message)||"조회하지 못했습니다."); }
 }
 
 /* ---------- 어린이놀이시설 대상 (2026-12-02) ----------
@@ -827,6 +838,7 @@ document.addEventListener("click",e=>{
   const dv=t.closest("[data-dsave]"); if(dv) return disSave(+dv.dataset.dsave);
   if(t.closest("#ds-savesel")) return disSaveSel();
   if(t.closest("#ds-xls")) return disXls();
+  const dbs=t.closest("[data-dsbs]"); if(dbs) return disBno(+dbs.dataset.dsbs, dbs);
   if(t.closest("#pf-go")) return pfGo(1);
   if(t.closest("#ev-go")) return evGo(1);
   const eg=t.closest("[data-evpg]"); if(eg&&EV.res) return evGo(EV.res.page+(+eg.dataset.evpg));
@@ -912,10 +924,10 @@ const css=document.createElement("style"); css.textContent=`
 .bo-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 @media(max-width:900px){.bo-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* 2026-12-02 화면 정리: 작게·한 줄·누르기 쉽게 */
-#bo-root .tabs{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
-#bo-root .tabs .btn{flex:0 0 auto;min-height:38px;padding:0 14px;font-size:14px;border-radius:999px;white-space:nowrap}
+#bo-root .tabs{display:flex;flex-wrap:wrap;gap:5px}
+#bo-root .tabs .btn{flex:0 0 auto;min-height:34px;padding:0 11px;font-size:13px;border-radius:999px;white-space:nowrap}
 #bo-root .bo-rule{margin-top:8px;padding:6px 12px;font-size:12.5px}
-.xl.fit{white-space:normal;table-layout:auto}.xl.fit th{white-space:nowrap}.xl.fit td{padding:5px 6px}.xl.fit .sub{display:block;color:#7b8781;font-size:11.5px;margin-top:2px}.xl.fit td.nw{white-space:nowrap}.xl.fit .pf-in{width:100%;min-width:64px;box-sizing:border-box}
+.xl.fit{white-space:normal;table-layout:auto;font-size:12.5px}.xl.fit th{white-space:nowrap}.xl.fit td{padding:5px 6px}.xl.fit .sub{display:block;color:#7b8781;font-size:11.5px;margin-top:2px}.xl.fit td.nw{white-space:nowrap}.xl.fit .pf-in{width:100%;min-width:64px;box-sizing:border-box}
 .bo-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .bo-bar input,.bo-bar select{height:38px;padding:0 10px;border:1px solid var(--line,#d7dfda);border-radius:8px;background:var(--surface,#fff);font-size:14px;min-width:0}
 .bo-bar .btn{min-height:38px;padding:0 14px}
