@@ -57,13 +57,14 @@ function vShops(){
       <div class="field"><label for="bo-o">사장님 이름</label><input id="bo-o" maxlength="20" placeholder="선택"></div>
       <div class="field"><label for="bo-p">사장님 연락처</label><input id="bo-p" inputmode="tel" maxlength="13" placeholder="선택"></div>
       <div class="field"><label for="bo-u">네이버 플레이스 주소</label><input id="bo-u" placeholder="선택" maxlength="300"></div>
+      <div class="field"><label for="bo-r">사업자번호</label><input id="bo-r" inputmode="numeric" maxlength="12" placeholder="선택 · 휴·폐업 확인용"></div>
     </div>
     <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary" type="button" id="bo-add">추가</button><span class="note" id="bo-msg"></span></div>
     
   </div>
   <div class="panel" style="margin-top:14px">
-    <div class="row between"><h2 style="margin:0">개척 가게 ${L.length}곳</h2><input id="bo-q" placeholder="상호·지역 검색" style="max-width:220px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)"></div>
-    <div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>상호</th><th>업종</th><th>지역</th><th>단계</th><th>진단</th><th>최근 기록</th></tr></thead><tbody id="bo-list"></tbody></table></div>
+    <div class="row between" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0">개척 가게 ${L.length}곳</h2><button class="btn sm" type="button" id="bo-bsall" title="사업자번호를 넣은 가게만 국세청에 휴·폐업 여부를 확인합니다">휴·폐업 일괄 확인</button><span class="note" id="bo-bsmsg"></span><input id="bo-q" placeholder="상호·지역 검색" style="max-width:220px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)"></div>
+    <div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>상호</th><th>업종</th><th>지역</th><th>영업상태</th><th>단계</th><th>진단</th><th>최근 기록</th></tr></thead><tbody id="bo-list"></tbody></table></div>
   </div>`;
   list();
 }
@@ -71,13 +72,29 @@ function list(){
   const q=(($("#bo-q")||{}).value||"").trim(), L=D().shops.filter(s=>!q||(s.name+" "+(s.area||"")).includes(q));
   const tb=$("#bo-list"); if(!tb) return;
   tb.innerHTML=L.length?L.map(s=>{ const lg=(s.log||[])[0];
-    return `<tr><td><button class="lnk" type="button" data-boopen="${s.id}"><b>${E(s.name)}</b></button></td><td>${E(s.biz)}</td><td>${E(s.area||"")}</td><td><span class="pill ${s.stage==="보류"?"ex":s.stage==="후보"?"warn":"ok"}">${E(s.stage)}</span></td><td class="num">${(s.diag||[]).length}회</td><td class="note">${lg?E(lg.date+" "+lg.text):""}</td></tr>`; }).join("")
-    :`<tr><td colspan="6" class="empty">아직 가게가 없습니다. 위에서 추가하세요.</td></tr>`;
+    return `<tr><td><button class="lnk" type="button" data-boopen="${s.id}"><b>${E(s.name)}</b></button></td><td>${E(s.biz)}</td><td>${E(s.area||"")}</td><td>${bsPill(s)}</td><td><span class="pill ${s.stage==="보류"?"ex":s.stage==="후보"?"warn":"ok"}">${E(s.stage)}</span></td><td class="num">${(s.diag||[]).length}회</td><td class="note">${lg?E(lg.date+" "+lg.text):""}</td></tr>`; }).join("")
+    :`<tr><td colspan="7" class="empty">아직 가게가 없습니다. 위에서 추가하세요.</td></tr>`;
 }
 function addShop(){
   const n=$("#bo-n").value.trim(); if(!n){ $("#bo-msg").textContent="상호를 입력하세요."; return; }
-  const s={id:"s"+Date.now().toString(36),name:n,biz:$("#bo-b").value,area:$("#bo-a").value.trim(),owner:$("#bo-o").value.trim(),phone:$("#bo-p").value.trim(),place:$("#bo-u").value.trim(),stage:"후보",created:td(),diag:[],log:[{date:td(),text:"후보 등록"}]};
-  D().shops.unshift(s); $("#bo-msg").textContent=n+" 추가됨"; ["#bo-n","#bo-a","#bo-o","#bo-p","#bo-u"].forEach(x=>$(x).value=""); list(); vShopsKpi();
+  const s={id:"s"+Date.now().toString(36),name:n,biz:$("#bo-b").value,area:$("#bo-a").value.trim(),owner:$("#bo-o").value.trim(),phone:$("#bo-p").value.trim(),place:$("#bo-u").value.trim(),brno:$("#bo-r").value.replace(/\D/g,"").slice(0,10),stage:"후보",created:td(),diag:[],log:[{date:td(),text:"후보 등록"}]};
+  D().shops.unshift(s); $("#bo-msg").textContent=n+" 추가됨"; ["#bo-n","#bo-a","#bo-o","#bo-p","#bo-u","#bo-r"].forEach(x=>$(x).value=""); list(); vShopsKpi();
+}
+/* ---------- 사업자 휴·폐업 확인 (국세청 사업자등록 상태조회, 2026-12-02) ---------- */
+function brnoF2(s){ s=String(s||"").replace(/\D/g,""); return s.length===10?s.slice(0,3)+"-"+s.slice(3,5)+"-"+s.slice(5):s; }
+function bsPill(s){ const b=s.bs; if(!b||!b.stt) return `<span class="note">${s.brno?"미확인":"-"}</span>`;
+  const cls=/계속/.test(b.stt)?"ok":/휴업/.test(b.stt)?"warn":"ex"; return `<span class="pill ${cls}">${E(b.stt)}</span>`; }
+async function bsCheck(list){
+  const nos=[...new Set(list.map(s=>String(s.brno||"").replace(/\D/g,"")).filter(n=>n.length===10))];
+  if(!nos.length) return {error:"none",message:"사업자번호 10자리를 넣은 가게가 없습니다."};
+  const r=await disApi({action:"bizstatus",b_no:nos.slice(0,100)});
+  if(!r||!r.ok) return r||{error:"bad",message:"확인하지 못했습니다."};
+  const map={}; (r.rows||[]).forEach(x=>map[x.b_no]=x);
+  list.forEach(s=>{ const x=map[String(s.brno||"").replace(/\D/g,"")]; if(!x) return;
+    const prev=s.bs&&s.bs.stt; s.bs={stt:x.stt||"국세청에 등록되지 않은 번호",tax:x.tax||"",end:x.end||"",at:td()};
+    if(prev!==s.bs.stt){ s.log=s.log||[]; s.log.unshift({date:td(),text:"영업상태 확인: "+s.bs.stt}); } });
+  try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){}
+  return {ok:true,n:nos.length};
 }
 function vShopsKpi(){ if(TAB==="shops"&&!CUR) vShops(); }
 
@@ -95,6 +112,10 @@ function vShop(s){
         <button class="btn sm" type="button" data-boliab="1">사업장 보험 점검</button>
         <button class="btn sm" type="button" data-bodel="${s.id}" style="color:var(--bad)">삭제</button>
       </div>
+    </div>
+    <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap;align-items:center">
+      <label for="bo-brno" class="note">사업자번호</label><input id="bo-brno" inputmode="numeric" maxlength="12" value="${E(brnoF2(s.brno))}" placeholder="000-00-00000" style="max-width:150px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--surface)">
+      <button class="btn sm" type="button" data-bobs="${s.id}">휴·폐업 확인</button> ${bsPill(s)}${s.bs&&s.bs.at?` <span class="note">${E(s.bs.at)} 확인${s.bs.tax?" · "+E(s.bs.tax):""}${s.bs.end?" · 폐업일 "+E(s.bs.end):""}</span>`:""}
     </div>
     <div style="margin-top:14px"><div class="note" style="margin-bottom:6px">단계</div><div class="seg">${STAGES.map(([k,d])=>`<button class="btn sm" type="button" data-bostage="${k}" aria-pressed="${s.stage===k}" title="${d}">${k}</button>`).join("")}</div></div>
   </div>
@@ -521,6 +542,10 @@ document.addEventListener("click",e=>{
   const dv=t.closest("[data-dsave]"); if(dv) return disSave(+dv.dataset.dsave);
   const b=t.closest("[data-bot]"); if(b){ if(b.dataset.bot==="shops"&&TAB==="shops") CUR=null; TAB=b.dataset.bot; render(); return; }
   if(t.closest("#bo-add")) return addShop();
+  const bs1=t.closest("[data-bobs]"); if(bs1){ const s=shopBy(bs1.dataset.bobs); if(!s) return; s.brno=($("#bo-brno").value||"").replace(/\D/g,"").slice(0,10);
+    if(s.brno.length!==10){ alert("사업자번호 10자리를 넣어 주세요."); return; } bs1.disabled=true; bs1.textContent="확인 중…";
+    bsCheck([s]).then(r=>{ if(!r.ok) alert(r.message||"확인하지 못했습니다."); vShop(s); }); return; }
+  if(t.closest("#bo-bsall")){ const m=$("#bo-bsmsg"); if(m) m.textContent="확인 중…"; bsCheck(D().shops).then(r=>{ list(); const m2=$("#bo-bsmsg"); if(m2) m2.textContent=r.ok?r.n+"곳 확인 완료":(r.message||"확인하지 못했습니다."); }); return; }
   const o=t.closest("[data-boopen]"); if(o){ CUR=o.dataset.boopen; vShops(); return; }
   if(t.closest("#bo-back")){ CUR=null; vShops(); return; }
   const st=t.closest("[data-bostage]"); if(st){ const s=shopBy(CUR); if(s&&s.stage!==st.dataset.bostage){ s.stage=st.dataset.bostage; s.log=s.log||[]; s.log.unshift({date:td(),text:"단계 → "+s.stage}); vShop(s);} return; }
