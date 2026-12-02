@@ -38,11 +38,11 @@ let TAB="shops", CUR=null, DI=null; /* DI: 진단 입력 중인 가게 id */
 function root(){ return $("#bo-root"); }
 function render(){
   const R=root(); if(!R) return;
-  const T=[["shops","개척 가게"],["dis","재난배상 대상"],["pfc","놀이시설 대상"],["post","홍보 글 만들기 (AI)"],["diag","가게 진단 리포트"],["write","소식글·리뷰 답글"],["qr","리뷰 요청 QR"],["talk","접촉 문구"],["fund","지원사업 바로가기"]];
+  const T=[["shops","개척 가게"],["dis","재난배상 대상"],["pfc","놀이시설 대상"],["elev","승강기 대상"],["post","홍보 글 만들기 (AI)"],["diag","가게 진단 리포트"],["write","소식글·리뷰 답글"],["qr","리뷰 요청 QR"],["talk","접촉 문구"],["fund","지원사업 바로가기"]];
   R.innerHTML=`<div class="tabs">${T.map(([k,t])=>`<button class="btn" type="button" data-bot="${k}" aria-pressed="${TAB===k}">${t}</button>`).join("")}</div>
   <div class="bo-rule">마케팅 도움은 <b>보험 가입과 무관하게</b> 드립니다. 가입을 조건으로 무료 도움·혜택을 약속하면 특별이익 제공(보험업법 제98조)이 될 수 있습니다. · 가짜 리뷰는 만들지 않습니다.</div>
   <div id="bo-body" style="margin-top:14px"></div>`;
-  ({shops:vShops,dis:vDis,pfc:vPfc,post:vPost,diag:vDiag,write:vWrite,qr:vQr,talk:vTalk,fund:vFund}[TAB]||vShops)();
+  ({shops:vShops,dis:vDis,pfc:vPfc,elev:vElev,post:vPost,diag:vDiag,write:vWrite,qr:vQr,talk:vTalk,fund:vFund}[TAB]||vShops)();
 }
 
 /* ---------- 1. 개척 가게 ---------- */
@@ -581,9 +581,9 @@ function disSaveSel(){
    서버 'pubdata' action pfc → 행정안전부_어린이놀이시설 정보서비스(공공데이터포털 15124519)
    공공데이터에는 보험사·만기가 없음 → 줄마다 [보험 보기](어린이놀이시설 안전관리시스템 상세 화면)로 확인 후 개척 가게에 적어 둠
    근거: 어린이놀이시설 안전관리법 제21조(관리주체 사고배상책임보험 가입 의무) */
-const PPLACE=[["A004","식품접객업소(식당·카페)"],["A013","놀이제공영업소(키즈카페)"],["A006","어린이집"],["A007","유치원"],["A012","학원"],["A001","목욕장업소"],["A008","대규모점포"],["A009","의료기관"],["A002","도로휴게시설"],["A005","아동복지시설"],["A023","종교시설"],["A032","야영장"],["A020","주상복합"],["A010","주택단지"],["A011","학교"],["A003","도시공원"]];
+const PPLACE=[["ALL","설치장소 전체"],["A004","식품접객업소(식당·카페)"],["A013","놀이제공영업소(키즈카페)"],["A006","어린이집"],["A007","유치원"],["A012","학원"],["A001","목욕장업소"],["A008","대규모점포"],["A009","의료기관"],["A002","도로휴게시설"],["A005","아동복지시설"],["A023","종교시설"],["A032","야영장"],["A020","주상복합"],["A010","주택단지"],["A011","학교"],["A003","도시공원"]];
 const CPS_URL="https://cps.kstar.or.kr/playgroundState";
-const PF={cps:true,sido:"",gu:"",kw:"",place:"A004",prvt:"민간",per:100,page:1,res:null,busy:false,msg:"",sel:new Set()};
+const PF={cps:false,ins:{},sido:"",gu:"",kw:"",place:"ALL",prvt:"민간",per:100,page:1,res:null,busy:false,msg:"",sel:new Set()};
 const cpfUrl=sn=>"https://www.cpf.go.kr/cpf/ko/nori/0006/index.jsp?qr=y&pfctSn="+encodeURIComponent(sn);
 const pfKey=x=>"pfc:"+x.sn;
 function vPfc(){
@@ -594,25 +594,26 @@ function vPfc(){
     .ds-bar select,.ds-bar input{height:36px;padding:0 8px;border:1px solid var(--line,#d7dfda);border-radius:8px;background:var(--surface,#fff);font-size:14px}
     .ds-bar .btn{height:36px;padding:0 12px}
   </style>
-  <div class="panel" style="padding:12px 14px;margin-bottom:12px">
-    <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
-      <b>놀이시설 현황조회 (CPS · 보험사·만기 확인)</b>
-      <span class="row" style="gap:6px"><button class="btn sm" type="button" id="pf-cpsfold">${PF.cps?"접기":"펼치기"}</button><a class="btn sm" href="${CPS_URL}" target="_blank" rel="noopener">새 창으로 열기</a></span>
-    </div>
-    ${PF.cps?`<iframe src="${CPS_URL}" title="CPS 놀이시설현황조회" style="width:100%;height:620px;border:1px solid var(--line,#d7dfda);border-radius:8px;margin-top:8px;background:#fff" loading="lazy"></iframe>
-    <p class="note" style="margin:4px 0 0;font-size:12px">지역을 고르고 [상세보기]에서 보험사·가입일·만기일을 확인한 뒤 아래 칸에 적어 저장하세요. 화면이 안 보이면 [새 창으로 열기]. 출처 한국안전기술협회 CPS(행정안전부 자료 기준)</p>`:""}
-    <div class="ds-bar" style="margin-top:10px">
+  <div class="row" style="gap:6px;margin-bottom:8px;flex-wrap:wrap;align-items:center">
+    <button class="btn sm${PF.cps?" primary":""}" type="button" id="pf-cpsfold">보험 조회 (CPS) ${PF.cps?"▲ 닫기":"▼ 열기"}</button>
+    <a class="btn sm" href="${CPS_URL}" target="_blank" rel="noopener">새 창</a>
+    <span class="note" style="font-size:12px">보험사·만기 확인용 외부 화면(한국안전기술협회 CPS)</span>
+  </div>
+  ${PF.cps?`<div class="panel" style="padding:8px 10px;margin-bottom:10px">
+    <iframe src="${CPS_URL}" title="CPS 놀이시설현황조회" style="width:100%;height:560px;border:1px solid var(--line,#d7dfda);border-radius:8px;background:#fff" loading="lazy"></iframe>
+    <div class="ds-bar" style="margin-top:8px">
+      <span class="note">목록에 없는 곳 직접 저장:</span>
       <input id="pfi-sn" inputmode="numeric" maxlength="10" placeholder="시설번호" style="width:90px" aria-label="시설번호">
-      <input id="pfi-nm" maxlength="40" placeholder="시설명(상호)" style="width:170px" aria-label="시설명">
-      <input id="pfi-ad" maxlength="80" placeholder="주소" style="width:220px" aria-label="주소">
-      <input id="pfi-tel" inputmode="tel" maxlength="20" placeholder="전화(선택)" style="width:110px" aria-label="전화">
-      <input id="pfi-co" maxlength="20" placeholder="보험사" style="width:90px" aria-label="보험사">
-      <input id="pfi-st" data-d8 inputmode="numeric" maxlength="10" placeholder="가입일 8자리" style="width:110px" aria-label="가입일">
-      <input id="pfi-en" data-d8 inputmode="numeric" maxlength="10" placeholder="만기일 8자리" style="width:110px" aria-label="만기일">
-      <button class="btn primary" type="button" id="pfi-save">개척 가게에 저장</button>
+      <input id="pfi-nm" maxlength="40" placeholder="시설명(상호)" style="width:150px" aria-label="시설명">
+      <input id="pfi-ad" maxlength="80" placeholder="주소" style="width:190px" aria-label="주소">
+      <input id="pfi-tel" inputmode="tel" maxlength="20" placeholder="전화" style="width:100px" aria-label="전화">
+      <input id="pfi-co" maxlength="20" placeholder="보험사" style="width:80px" aria-label="보험사">
+      <input id="pfi-st" data-d8 inputmode="numeric" maxlength="10" placeholder="가입일" style="width:100px" aria-label="가입일">
+      <input id="pfi-en" data-d8 inputmode="numeric" maxlength="10" placeholder="만기일" style="width:100px" aria-label="만기일">
+      <button class="btn primary" type="button" id="pfi-save">저장</button>
       <span class="note" id="pfi-msg"></span>
     </div>
-  </div>
+  </div>`:""}
   <div class="panel" style="padding:12px 14px">
     <div class="ds-bar">
       ${sel("pf-s",[["","시·도"]].concat(SIDO.map(x=>[x,x])),PF.sido,"128px")}
@@ -624,14 +625,14 @@ function vPfc(){
       <button class="btn primary" type="button" id="pf-go"${PF.busy?" disabled":""}>${PF.busy?"조회 중…":"조회"}</button>
       <span class="note" id="pf-msg">${E(PF.msg)}</span>
     </div>
-    <p class="note" style="margin:8px 0 0;font-size:12px">운영 중인 <b>의무 설치·관리 대상</b> 놀이시설만 · 최근 설치한 곳 먼저 · <b>보험사·만기는 [보험 보기]</b>에서 확인 후 개척 가게에 적어 두세요(공공데이터에 보험 정보 없음) · 근거 어린이놀이시설 안전관리법 제21조 · 출처 행정안전부(공공데이터포털)</p>
+    <p class="note" style="margin:8px 0 0;font-size:12px">운영 중인 <b>의무 설치·관리 대상</b>만 · 최근 설치 순 · 줄마다 <b>[보험 보기]</b>로 확인 → 보험사·만기 칸에 적고 [저장] · 근거 어린이놀이시설 안전관리법 제21조 · 출처 행정안전부(공공데이터포털)</p>
   </div>
   <div id="pf-out" style="margin-top:14px"></div>`;
   pfOut();
 }
 function pfOut(){
   const O=$("#pf-out"); if(!O) return; const r=PF.res;
-  if(!r){ O.innerHTML=PF.busy?`<div class="panel note">처음 조회하는 설치장소는 전국 목록을 받느라 10~30초 걸릴 수 있습니다.</div>`:""; return; }
+  if(!r){ O.innerHTML=PF.busy?`<div class="panel note">그날 처음 조회하는 설치장소는 전국 목록을 받느라 10~60초 걸릴 수 있습니다(설치장소 전체는 더 걸림).</div>`:""; return; }
   if(!r.rows.length){ O.innerHTML=`<div class="panel note">조건에 맞는 놀이시설이 없습니다.</div>`; return; }
   const last=Math.max(1,Math.ceil((r.total||0)/r.per));
   const saved=new Set(D().shops.map(x=>x.dis).filter(Boolean));
@@ -645,6 +646,7 @@ function pfOut(){
     .xl tbody tr:nth-child(even) td{background:#fafcfb}.xl tbody tr:hover td{background:#eef7f2}
     .xl td.n{color:#8a958f;text-align:right;width:1%}.xl td.c,.xl th.c{width:1%;text-align:center}
     .xl td.addr{white-space:normal;min-width:220px}.xl .sv{color:#0f7a5f;font-weight:700}
+    .xl .pf-in{height:30px;padding:0 6px;border:1px solid #cfd8d3;border-radius:6px;font-size:13px}
   </style>
   <div class="panel"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${E(r.place||"놀이시설")} ${Number(r.total||0).toLocaleString()}곳</b><span class="note">최근 설치 순 · ${r.page} / ${last}쪽 · 오늘 남은 조회 ${r.left}회</span></div>
   <div class="row" style="margin:10px 0 8px;gap:8px;flex-wrap:wrap;align-items:center">
@@ -652,8 +654,8 @@ function pfOut(){
     <button class="btn" type="button" id="pf-xls">엑셀로 받기 (이 쪽 ${r.rows.length}곳)</button>
     <span class="note">전화번호: ${r.tel===false?"[지도]로 확인":"카카오 지도 등록 번호(없으면 빈칸)"} · 보험사·만기: [보험 보기]를 눌러 확인</span>
   </div>
-  <div class="xl-wrap"><table class="xl"><thead><tr><th class="c"><input type="checkbox" id="pf-all" aria-label="이 쪽 전체 선택"></th><th>#</th><th>시설명</th><th>설치장소</th><th>주소</th><th>전화번호</th><th>실내·외</th><th>면적㎡</th><th>설치일</th><th>보험</th><th>저장</th></tr></thead><tbody>
-  ${r.rows.map((x,i)=>{ const sv=saved.has(pfKey(x)); const ad=x.addr+(x.daddr&&x.daddr!==x.nm?" "+x.daddr:""); return `<tr><td class="c">${sv?"":`<input type="checkbox" data-pfsel="${i}"${PF.sel.has(i)?" checked":""} aria-label="${E(x.nm)} 선택">`}</td><td class="n">${(r.page-1)*r.per+i+1}</td><td><b>${E(x.nm)}</b></td><td>${E(x.place_nm)}</td><td class="addr">${E(ad)}</td><td>${x.tel?`<a href="tel:${E(x.tel)}">${E(x.tel)}</a>`:`<a class="note" href="${map(x)}" target="_blank" rel="noopener">지도</a>`}</td><td>${E(x.idrodr)}</td><td class="n">${E(x.fcar||"")}</td><td>${ymd8(x.instl_ymd)}</td><td><a class="btn sm" href="${cpfUrl(x.sn)}" target="_blank" rel="noopener">보험 보기</a></td><td>${sv?`<span class="sv">저장됨</span>`:`<button class="btn sm" type="button" data-pfsave="${i}">저장</button>`}</td></tr>`; }).join("")}
+  <div class="xl-wrap"><table class="xl"><thead><tr><th class="c"><input type="checkbox" id="pf-all" aria-label="이 쪽 전체 선택"></th><th>#</th><th>시설명</th><th>설치장소</th><th>주소</th><th>전화번호</th><th>실내·외</th><th>면적㎡</th><th>설치일</th><th>보험 확인</th><th>보험사</th><th>보험 만기</th><th>저장</th></tr></thead><tbody>
+  ${r.rows.map((x,i)=>{ const sv=saved.has(pfKey(x)); const sh=sv?D().shops.find(z=>z.dis===pfKey(x)):null; const iv=PF.ins[i]||{co:(sh&&sh.ins&&sh.ins.co)||"",end:(sh&&sh.ins&&sh.ins.end)||""}; const dd=fmt8(iv.end)?daysTo(fmt8(iv.end)):null; const ad=x.addr+(x.daddr&&x.daddr!==x.nm?" "+x.daddr:""); return `<tr><td class="c">${sv?"":`<input type="checkbox" data-pfsel="${i}"${PF.sel.has(i)?" checked":""} aria-label="${E(x.nm)} 선택">`}</td><td class="n">${(r.page-1)*r.per+i+1}</td><td><b>${E(x.nm)}</b></td><td>${E(x.place_nm)}</td><td class="addr">${E(ad)}</td><td>${x.tel?`<a href="tel:${E(x.tel)}">${E(x.tel)}</a>`:`<a class="note" href="${map(x)}" target="_blank" rel="noopener">지도</a>`}</td><td>${E(x.idrodr)}</td><td class="n">${E(x.fcar||"")}</td><td>${ymd8(x.instl_ymd)}</td><td><a class="btn sm" href="${cpfUrl(x.sn)}" target="_blank" rel="noopener">보험 보기</a></td><td><input class="pf-in" data-pfco="${i}" value="${E(iv.co)}" placeholder="보험사" maxlength="20" style="width:84px"></td><td><input class="pf-in" data-pfen="${i}" data-d8 inputmode="numeric" value="${E(iv.end)}" placeholder="8자리" maxlength="10" style="width:96px">${dd!=null?` <span class="pill ${dd<0?"ex":dd<=60?"warn":"ok"}">${dd<0?"지남":"D-"+dd}</span>`:""}</td><td>${sv?`<button class="btn sm" type="button" data-pfsave="${i}">수정</button> <span class="sv">저장됨</span>`:`<button class="btn sm primary" type="button" data-pfsave="${i}">저장</button>`}</td></tr>`; }).join("")}
   </tbody></table></div>
   <div class="row" style="margin-top:10px;gap:8px;justify-content:center"><button class="btn" type="button" data-pfpg="-1"${r.page<=1?" disabled":""}>이전</button><button class="btn" type="button" data-pfpg="1"${r.page>=last?" disabled":""}>다음</button></div></div>`;
   const all=$("#pf-all"); if(all){ const can=r.rows.map((x,i)=>i).filter(i=>!saved.has(pfKey(r.rows[i]))); all.checked=can.length>0&&can.every(i=>PF.sel.has(i)); }
@@ -664,7 +666,7 @@ async function pfGo(page){
   PF.busy=true; PF.msg=""; PF.res=page>1?PF.res:null; vPfc();
   const r=await disApi({action:"pfc",sido:PF.sido,gu:PF.gu,kw:PF.kw,place:PF.place,prvt:PF.prvt,per:PF.per,page:page||1});
   PF.busy=false;
-  if(r&&r.ok){ PF.res=r; PF.page=r.page; PF.msg=""; PF.sel=new Set(); } else { PF.msg=(r&&r.message)||"조회하지 못했습니다."; }
+  if(r&&r.ok){ PF.res=r; PF.page=r.page; PF.msg=""; PF.sel=new Set(); PF.ins={}; } else { PF.msg=(r&&r.message)||"조회하지 못했습니다."; }
   if(TAB==="pfc") vPfc();
 }
 function pfXls(){
@@ -677,11 +679,13 @@ function pfXls(){
 }
 function pfSave(i,many){
   const x=PF.res&&PF.res.rows[i]; if(!x) return;
-  const k=pfKey(x); if(D().shops.some(s=>s.dis===k)) return;
+  const k=pfKey(x), iv=PF.ins[i]||{}, co=(iv.co||"").trim().slice(0,20), en=fmt8(iv.end);
+  const old=D().shops.find(s=>s.dis===k);
+  if(old){ if(!many){ const o=old.ins||{}; old.ins={co:co||o.co||"",start:o.start||"",end:en||o.end||"",at:td()}; (old.log=old.log||[]).unshift({date:td(),text:`놀이시설 보험 ${old.ins.co||"보험사 미입력"} · 만기 ${old.ins.end||"-"}`}); try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){} delete PF.ins[i]; pfOut(); const m=$("#pf-msg"); if(m) m.textContent=old.name+" 보험 정보를 고쳤습니다."; } return; }
   const biz=x.place_nm==="식품접객업소"?"식당·카페":/학원|어린이집|유치원/.test(x.place_nm)?"학원·교육":/의료/.test(x.place_nm)?"병의원·약국":"기타";
   const name=(x.daddr&&x.daddr.length<=30&&!/^\(?\d/.test(x.daddr))?x.daddr:x.nm;
-  D().shops.unshift({id:"s"+Date.now().toString(36)+i,name:name||"(시설명 없음)",biz,area:x.addr,owner:"",phone:x.tel||"",place:"",stage:"후보",created:td(),diag:[],dis:k,pfct:x.sn,ins:{co:"",end:""},log:[{date:td(),text:`어린이놀이시설 명단 · ${x.nm} (${x.place_nm}, 설치 ${ymd8(x.instl_ymd)}) · 보험사·만기 확인 필요`}]});
-  PF.sel.delete(i);
+  D().shops.unshift({id:"s"+Date.now().toString(36)+i,name:name||"(시설명 없음)",biz,area:x.addr,owner:"",phone:x.tel||"",place:"",stage:"후보",created:td(),diag:[],dis:k,pfct:x.sn,ins:{co,start:"",end:en,at:td()},log:[{date:td(),text:`어린이놀이시설 명단 · ${x.nm} (${x.place_nm}, 설치 ${ymd8(x.instl_ymd)}) · ${co||en?`보험 ${co||"보험사 미입력"} · 만기 ${en||"-"}`:"보험사·만기 확인 필요"}`}]});
+  PF.sel.delete(i); delete PF.ins[i];
   if(many) return;
   try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){}
   pfOut();
@@ -705,6 +709,93 @@ function pfInSave(){
   ["#pfi-sn","#pfi-nm","#pfi-ad","#pfi-tel","#pfi-co","#pfi-st","#pfi-en"].forEach(id=>{ const x=$(id); if(x) x.value=""; });
   m.textContent=`${s.name} 저장했습니다${en?` (만기 ${en})`:""}.`; pfOut();
 }
+
+/* ---------- 승강기 대상 (2026-12-02) ----------
+   서버 'pubdata' action elev → 한국승강기안전공단 건물별승강기운행정보 + 승강기보험가입신고정보(공공데이터포털)
+   근거: 승강기 안전관리법 제30조(관리주체 책임보험 가입 의무) */
+const EV={addr:"",bld:"",per:30,res:null,busy:false,msg:"",sel:new Set()};
+const evKey=x=>"elv:"+x.bld+"|"+x.addr;
+const dLeft=s=>{ const d=ymd8(s); return d?daysTo(d):null; };
+function vElev(){
+  const B=$("#bo-body");
+  B.innerHTML=`<div class="panel" style="padding:10px 12px">
+    <div class="bo-bar">
+      <input id="ev-a" value="${E(EV.addr)}" placeholder="건물 주소 * 예) 아산시 배방읍" maxlength="40" style="width:230px" aria-label="건물 주소">
+      <input id="ev-b" value="${E(EV.bld)}" placeholder="건물명(선택)" maxlength="30" style="width:140px" aria-label="건물명">
+      <select id="ev-pp" style="width:96px" aria-label="한 쪽 수"><option value="30"${EV.per==30?" selected":""}>30대씩</option><option value="100"${EV.per==100?" selected":""}>100대씩</option></select>
+      <button class="btn primary" type="button" id="ev-go"${EV.busy?" disabled":""}>${EV.busy?"조회 중…":"조회"}</button>
+      <span class="note" id="ev-msg">${E(EV.msg)}</span>
+    </div>
+    <p class="note" style="margin:6px 0 0;font-size:12px">주소 앞부분으로 찾습니다(시·군·구 + 읍면동 또는 도로명) · 승강기마다 <b>보험사·보험 만기</b>를 공단 신고 자료로 붙이고 만기 가까운 순으로 보여 줍니다 · 근거 승강기 안전관리법 제30조 · 출처 한국승강기안전공단(공공데이터포털)</p>
+  </div>
+  <div id="ev-out" style="margin-top:10px"></div>`;
+  evOut();
+}
+function evOut(){
+  const O=$("#ev-out"); if(!O) return; const r=EV.res;
+  if(!r){ O.innerHTML=""; return; }
+  if(!r.rows.length){ O.innerHTML=`<div class="panel note">이 주소로 찾은 승강기가 없습니다. 주소를 짧게(예: 아산시 배방읍) 넣어 보세요.</div>`; return; }
+  const last=Math.max(1,Math.ceil((r.total||0)/r.per));
+  const saved=new Set(D().shops.map(x=>x.dis).filter(Boolean));
+  const map=x=>`https://map.kakao.com/?q=${encodeURIComponent(x.bld+" "+x.addr.split(/\s+/).slice(1,3).join(" "))}`;
+  const nSel=r.rows.filter((x,i)=>EV.sel.has(i)&&!saved.has(evKey(x))).length;
+  const pill=s=>{ const d=dLeft(s); if(d==null) return `<span class="note">-</span>`; return `<span class="pill ${d<0?"ex":d<=60?"warn":"ok"}">${ymd8(s)}${d<0?" 지남":` D-${d}`}</span>`; };
+  O.innerHTML=`<style>
+    .xl-wrap{overflow:auto;max-height:70vh;border:1px solid #cfd8d3;border-radius:6px;background:#fff}
+    .xl{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+    .xl th,.xl td{border:1px solid #dfe5e1;padding:6px 8px;text-align:left;vertical-align:middle}
+    .xl thead th{position:sticky;top:0;background:#eef3f0;font-weight:700;z-index:1}
+    .xl tbody tr:nth-child(even) td{background:#fafcfb}.xl tbody tr:hover td{background:#eef7f2}
+    .xl td.n{color:#8a958f;text-align:right;width:1%}.xl td.c,.xl th.c{width:1%;text-align:center}
+    .xl td.addr{white-space:normal;min-width:200px}.xl .sv{color:#0f7a5f;font-weight:700}
+  </style>
+  <div class="panel" style="padding:10px 12px"><div class="bo-bar"><b>승강기 ${Number(r.total||0).toLocaleString()}대</b><span class="note">이 쪽 보험 만기 가까운 순 · ${r.page} / ${last}쪽 · 오늘 남은 조회 ${r.left}회</span>
+    <button class="btn primary" type="button" id="ev-savesel"${nSel?"":" disabled"}>선택 ${nSel}건 개척 가게에 저장</button>
+    <button class="btn" type="button" id="ev-xls">엑셀로 받기</button>
+    ${r.insOk===false?`<span class="note err">보험 정보: '승강기보험가입신고정보' 사용 신청 필요</span>`:""}</div>
+  <div class="xl-wrap" style="margin-top:8px"><table class="xl"><thead><tr><th class="c"><input type="checkbox" id="ev-all" aria-label="이 쪽 전체 선택"></th><th>#</th><th>건물명</th><th>주소</th><th>전화번호</th><th>호기</th><th>종류</th><th>설치장소</th><th>보험사</th><th>보험 만기</th><th>검사 만료</th><th>유지관리업체</th><th>저장</th></tr></thead><tbody>
+  ${r.rows.map((x,i)=>{ const sv=saved.has(evKey(x)); return `<tr><td class="c">${sv?"":`<input type="checkbox" data-evsel="${i}"${EV.sel.has(i)?" checked":""} aria-label="${E(x.bld)} 선택">`}</td><td class="n">${(r.page-1)*r.per+i+1}</td><td><b>${E(x.bld)}</b></td><td class="addr">${E(x.addr+(x.addr2?" "+x.addr2:""))}</td><td>${x.tel?`<a href="tel:${E(x.tel)}">${E(x.tel)}</a>`:`<a class="note" href="${map(x)}" target="_blank" rel="noopener">지도</a>`}</td><td>${E(x.hogi)}</td><td>${E(x.kind)}</td><td>${E(x.place)}</td><td>${x.insCo?E(x.insCo):`<span class="note">${x.insEn===undefined&&r.insOk!==false?"신고 없음":"-"}</span>`}</td><td>${pill(x.insEn)}</td><td>${ymd8(x.inspEnd)}</td><td>${E(x.maint)}</td><td>${sv?`<span class="sv">저장됨</span>`:`<button class="btn sm" type="button" data-evsave="${i}">저장</button>`}</td></tr>`; }).join("")}
+  </tbody></table></div>
+  <div class="row" style="margin-top:10px;gap:8px;justify-content:center"><button class="btn" type="button" data-evpg="-1"${r.page<=1?" disabled":""}>이전</button><button class="btn" type="button" data-evpg="1"${r.page>=last?" disabled":""}>다음</button></div></div>`;
+  const all=$("#ev-all"); if(all){ const can=r.rows.map((x,i)=>i).filter(i=>!saved.has(evKey(r.rows[i]))); all.checked=can.length>0&&can.every(i=>EV.sel.has(i)); }
+}
+async function evGo(page){
+  if(EV.busy) return; EV.addr=(($("#ev-a")||{}).value||"").trim(); EV.bld=(($("#ev-b")||{}).value||"").trim(); EV.per=+(($("#ev-pp")||{}).value)||30;
+  if(EV.addr.length<2){ EV.msg="건물 주소를 넣으세요. 예) 아산시 배방읍"; vElev(); return; }
+  EV.busy=true; EV.msg=""; vElev();
+  const r=await disApi({action:"elev",addr:EV.addr,bld:EV.bld,per:EV.per,page:page||1});
+  EV.busy=false;
+  if(r&&r.ok){ EV.res=r; EV.msg=""; EV.sel=new Set(); } else { EV.msg=(r&&r.message)||"조회하지 못했습니다."; }
+  if(TAB==="elev") vElev();
+}
+function evXls(){
+  const r=EV.res; if(!r||!r.rows.length) return;
+  const q=v=>{ v=String(v==null?"":v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+  const head=["건물명","주소","상세주소","전화번호","승강기번호","호기","종류","설치장소","보험사","보험 시작","보험 만기","검사 만료","유지관리업체"];
+  const lines=[head.join(",")].concat(r.rows.map(x=>[x.bld,x.addr,x.addr2,x.tel||"",x.no,x.hogi,x.kind,x.place,x.insCo||"",ymd8(x.insSt),ymd8(x.insEn),ymd8(x.inspEnd),x.maint].map(q).join(",")));
+  const blob=new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`승강기_${EV.addr.replace(/\s+/g,"")}_${td()}_${r.page}쪽.csv`; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+}
+function evSave(i,many){
+  const r=EV.res, x=r&&r.rows[i]; if(!x) return;
+  const k=evKey(x); if(D().shops.some(s=>s.dis===k)) return;
+  const same=r.rows.filter(y=>evKey(y)===k), ends=same.map(y=>ymd8(y.insEn)).filter(Boolean).sort();
+  const co=[...new Set(same.map(y=>y.insCo).filter(Boolean))].join("·");
+  D().shops.unshift({id:"s"+Date.now().toString(36)+i,name:x.bld||"(건물명 없음)",biz:"기타",area:x.addr,owner:"",phone:x.tel||"",place:"",stage:"후보",created:td(),diag:[],dis:k,elv:same.map(y=>y.no),ins:{co,start:"",end:ends[0]||"",at:td()},log:[{date:td(),text:`승강기 ${same.length}대 · 보험 ${co||"신고 없음"}${ends[0]?" · 가장 빠른 만기 "+ends[0]:""}${x.maint?" · 유지관리 "+x.maint:""}`}]});
+  same.forEach(y=>EV.sel.delete(r.rows.indexOf(y)));
+  if(many) return;
+  try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){}
+  evOut();
+}
+function evSaveSel(){
+  const ids=[...EV.sel].sort((a,b)=>b-a); if(!ids.length) return;
+  ids.forEach(i=>evSave(i,true));
+  try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){}
+  evOut(); const m=$("#ev-msg"); if(m) m.textContent="개척 가게에 저장했습니다.";
+}
+document.addEventListener("input",e=>{ const x=e.target; if(x&&x.dataset&&x.dataset.pfen!=null){ const i=+x.dataset.pfen; PF.ins[i]=PF.ins[i]||{co:"",end:""}; PF.ins[i].end=x.value; } });
+document.addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target&&/^(ev-a|ev-b|pf-g|pf-k)$/.test(e.target.id)){ e.preventDefault(); e.target.id.startsWith("ev")?evGo(1):pfGo(1); } });
+document.addEventListener("input",e=>{ const x=e.target; if(x&&x.dataset&&(x.dataset.pfco!=null||x.dataset.pfen!=null)){ const i=+(x.dataset.pfco??x.dataset.pfen); const row=x.closest("tr"); PF.ins[i]={co:(row.querySelector("[data-pfco]")||{}).value||"",end:(row.querySelector("[data-pfen]")||{}).value||""}; } });
 document.addEventListener("input",e=>{ const x=e.target; if(!x||!x.matches||!x.matches("#bo-root [data-d8]")) return; const d=x.value.replace(/\D/g,"").slice(0,8); x.value=d.length>6?d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6):d.length>4?d.slice(0,4)+"-"+d.slice(4):d; });
 
 function vFund(){
@@ -729,6 +820,13 @@ document.addEventListener("click",e=>{
   if(t.closest("#ds-savesel")) return disSaveSel();
   if(t.closest("#ds-xls")) return disXls();
   if(t.closest("#pf-go")) return pfGo(1);
+  if(t.closest("#ev-go")) return evGo(1);
+  const eg=t.closest("[data-evpg]"); if(eg&&EV.res) return evGo(EV.res.page+(+eg.dataset.evpg));
+  const es=t.closest("[data-evsave]"); if(es) return evSave(+es.dataset.evsave);
+  if(t.closest("#ev-savesel")) return evSaveSel();
+  if(t.closest("#ev-xls")) return evXls();
+  const ek=t.closest("[data-evsel]"); if(ek){ ek.checked?EV.sel.add(+ek.dataset.evsel):EV.sel.delete(+ek.dataset.evsel); evOut(); return; }
+  if(t.id==="ev-all"){ const sv=new Set(D().shops.map(x=>x.dis)); (EV.res?EV.res.rows:[]).forEach((x,i)=>{ if(sv.has(evKey(x))) return; t.checked?EV.sel.add(i):EV.sel.delete(i); }); evOut(); return; }
   if(t.closest("#pf-cpsfold")){ PF.cps=!PF.cps; pfRead(); vPfc(); return; }
   if(t.closest("#pfi-save")) return pfInSave();
   const pg=t.closest("[data-pfpg]"); if(pg&&PF.res) return pfGo(PF.res.page+(+pg.dataset.pfpg));
