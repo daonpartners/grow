@@ -12,7 +12,7 @@
 <!--
   다온지사 지사페이지 (2026-11-19 대표 지시)
   - 다온 CRM 접속코드로 입장 (다온지사 소속만). 로그인 정보는 CRM과 같은 sessionStorage 'crmMe'에 넣어 CRM은 다시 로그인하지 않음.
-  - 메뉴: 영업관리(/daon/crm/) · 자료실(/daon/biz-insurance/) · 영업도구(이 페이지: 온라인 자동화 online.js, 소상공인 개척 biz-open.js) · AI 오피스(/daon/office/, 지사장만 보임 — 서버에서도 지사장만 허용)
+  - 메뉴: 영업관리(/daon/crm/) · 자료실(/daon/biz-insurance/) · 영업도구(이 페이지: 온라인 자동화 online.js) · 사업자개척(이 페이지: biz-open.js, 2026-12-02 상단 탭으로 분리) · AI 오피스(/daon/office/, 지사장만 보임 — 서버에서도 지사장만 허용)
   - 사장님 든든 서랍(https://daon.io.kr/ceo/care/)은 사장님께 보여 드리는 공개 페이지라 새 창으로 엶
   - 온라인 자동화: 보잇 online.js 복사본. 글·사진·키워드 서버는 보잇 n8n 그대로, 로그인은 "daon:접속코드" 토큰(n8n boit-daon-auth).
     만든 글·계획·배너는 이 기기(IndexedDB 'daon-branch')에 저장 — 다른 기기와 공유되지 않음.
@@ -145,6 +145,7 @@ main{padding:22px 0 60px}
         <a class="bt-tab" href="/daon/crm/">영업관리</a>
         <a class="bt-tab" href="/daon/biz-insurance/">자료실</a>
         <button class="bt-tab" type="button" data-tab="tools">영업도구</button>
+        <button class="bt-tab" type="button" data-tab="biz">사업자개척</button>
         <a class="bt-tab hide" id="tabOffice" href="/daon/office/">AI 오피스</a>
       </nav>
     </div>
@@ -157,15 +158,15 @@ main{padding:22px 0 60px}
         <a class="tile" href="/daon/crm/" style="--c:#0E7A5F"><i>📋</i><b>영업관리</b><span>보유·가망고객, 일정, 할 일, 문자, 예상수수료</span><em>들어가기 ›</em></a>
         <a class="tile" href="/daon/biz-insurance/" style="--c:#2563EB"><i>📂</i><b>자료실</b><span>사업장보험 업종별·담보별 자료</span><em>들어가기 ›</em></a>
         <button class="tile" type="button" data-tab="tools" data-tool="online" style="--c:#7C3AED"><i>✍️</i><b>온라인 자동화</b><span>네이버 블로그·카페 글, 정보 이미지, 사진, 키워드</span><em>영업도구 ›</em></button>
-        <button class="tile" type="button" data-tab="tools" data-tool="bizopen" style="--c:#D9480F"><i>🏪</i><b>소상공인 개척</b><span>개척 가게 관리, 가게 홍보 글, 진단 리포트, 리뷰 QR, 접촉 문구</span><em>영업도구 ›</em></button>
+        <button class="tile" type="button" data-tab="biz" style="--c:#D9480F"><i>🏪</i><b>사업자개척</b><span>개척 가게 관리, 가게 홍보 글, 진단 리포트, 리뷰 QR, 접촉 문구</span><em>들어가기 ›</em></button>
         <a class="tile" href="https://daon.io.kr/ceo/care/" target="_blank" rel="noopener" style="--c:#C2410C"><i>🧰</i><b>사장님 든든 서랍</b><span>사장님께 보여 드릴 세무·노무·기장·경정청구·정책자금·마케팅 점검 페이지</span><em>새 창으로 열기 ›</em></a>
         <a class="tile boss hide" id="tileOffice" href="/daon/office/" style="--c:#B8860B"><i>🏢</i><b>AI 오피스<span class="lock">지사장</span></b><span>오늘 할 일 · 자동화 실패 알림 · 비용 정산</span><em>들어가기 ›</em></a>
       </div>
     </section>
 
     <section id="pane-tools" class="hide">
-      <div class="oa-head"><div><h1>영업도구</h1><p class="note">만든 글·가게 기록은 이 기기에 저장됩니다.</p></div>
-        <div class="seg" role="tablist"><button class="btn" type="button" data-tool="online" aria-pressed="true">✍️ 온라인 자동화</button><button class="btn" type="button" data-tool="bizopen" aria-pressed="false">🏪 소상공인 개척</button></div></div>
+      <div class="oa-head"><div><h1 id="toolsTitle">영업도구</h1><p class="note">만든 글·가게 기록은 이 기기에 저장됩니다.</p></div>
+        <div class="seg" role="tablist"><button class="btn" type="button" data-tool="online" aria-pressed="true">✍️ 온라인 자동화</button></div></div>
       <div id="tool-online"><div id="oa-root"></div></div>
       <div id="tool-bizopen" class="hide"><div id="bo-root"></div></div>
     </section>
@@ -219,11 +220,13 @@ main{padding:22px 0 60px}
   }
 
   function show(tab, tool){
-    var on = tab === 'tools';
+    var biz = tab === 'biz', on = tab === 'tools' || biz;
+    $('toolsTitle').textContent = biz ? '사업자개척' : '영업도구';
+    $('pane-tools').querySelector('.seg').classList.toggle('hide', biz);
     $('pane-home').classList.toggle('hide', on);
     $('pane-tools').classList.toggle('hide', !on);
     document.querySelectorAll('.bt-tab[data-tab]').forEach(function(b){ b.classList.toggle('on', b.dataset.tab === tab); });
-    if(on) showTool(tool || TOOL); else { try{ history.replaceState(null, '', location.pathname); }catch(e){} }
+    if(on) showTool(biz ? 'bizopen' : (tool && tool !== 'bizopen' ? tool : 'online')); else { try{ history.replaceState(null, '', location.pathname); }catch(e){} }
     window.scrollTo(0, 0);
   }
   document.addEventListener('click', function(e){
@@ -242,7 +245,7 @@ main{padding:22px 0 60px}
     try{ if(boss) sessionStorage.setItem('officeCode', me.code); else sessionStorage.removeItem('officeCode'); }catch(e){}
     var next = new URLSearchParams(location.search).get('next');
     if(next && /^\/daon\/(crm|biz-insurance|office)\//.test(next) && (next.indexOf('/daon/office/')!==0 || boss)){ location.replace(next); return; }
-    var h = location.hash.slice(1); if(TOOLS[h]) show('tools', h); else show('home');
+    var h = location.hash.slice(1); if(h === 'bizopen') show('biz'); else if(TOOLS[h]) show('tools', h); else show('home');
   }
 
   function login(code){
