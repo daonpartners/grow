@@ -476,18 +476,27 @@ async function disApi(body){
   }catch(e){ return {error:"net",message:"인터넷 연결을 확인하세요."}; } }
 function vDis(){
   const B=$("#bo-body");
-  B.innerHTML=`<div class="panel">
-    <div class="tabs" style="margin-bottom:10px"><button class="btn" type="button" data-dism="expire" aria-pressed="${DS.mode==="expire"}">만기 임박</button><button class="btn" type="button" data-dism="lapse" aria-pressed="${DS.mode==="lapse"}">미가입</button></div>
-    <div class="fgrid">
-      <div class="field"><label for="ds-s">시·도</label><select id="ds-s"><option value="">선택</option>${SIDO.map(x=>`<option${DS.sido===x?" selected":""}>${x}</option>`).join("")}</select></div>
-      <div class="field"><label for="ds-g">시·군·구</label><input id="ds-g" value="${E(DS.gu)}" placeholder="예) 유성구, 아산시" maxlength="20"></div>
-      <div class="field"><label for="ds-r">도로명 (선택)</label><input id="ds-r" value="${E(DS.road)}" placeholder="예) 한밭대로" maxlength="30"></div>
-      <div class="field"><label for="ds-t">업종</label><select id="ds-t">${DTP.map(([v,t])=>`<option value="${v}"${DS.tp===v?" selected":""}>${t}</option>`).join("")}</select></div>
-      <div class="field"><label for="ds-pp">한 쪽에</label><select id="ds-pp">${[30,100].map(n=>`<option value="${n}"${(DS.per||100)===n?" selected":""}>${n}곳</option>`).join("")}</select></div>
-      ${DS.mode==="expire"?`<div class="field"><label for="ds-d">만기</label><select id="ds-d">${[[30,"30일 안"],[60,"60일 안"],[90,"90일 안"],[180,"6개월 안"],[365,"1년 안"]].map(([d,t])=>`<option value="${d}"${DS.days===d?" selected":""}>${t}</option>`).join("")}</select></div>`:""}
+  const sel=(id,opts,cur,w)=>`<select id="${id}" style="width:${w}">${opts.map(([v,t])=>`<option value="${v}"${String(cur)===String(v)?" selected":""}>${t}</option>`).join("")}</select>`;
+  B.innerHTML=`<style>
+    .ds-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    .ds-bar select,.ds-bar input{height:36px;padding:0 8px;border:1px solid var(--line,#d7dfda);border-radius:8px;background:var(--surface,#fff);font-size:14px}
+    .ds-bar .btn{height:36px;padding:0 12px}
+    .ds-bar .sep{width:1px;height:24px;background:var(--line,#d7dfda);margin:0 2px}
+  </style>
+  <div class="panel" style="padding:12px 14px">
+    <div class="ds-bar">
+      <button class="btn" type="button" data-dism="expire" aria-pressed="${DS.mode==="expire"}">만기 임박</button><button class="btn" type="button" data-dism="lapse" aria-pressed="${DS.mode==="lapse"}">미가입</button>
+      <span class="sep"></span>
+      ${sel("ds-s",[["","시·도"]].concat(SIDO.map(x=>[x,x])),DS.sido,"128px")}
+      <input id="ds-g" value="${E(DS.gu)}" placeholder="시·군·구" maxlength="20" style="width:110px" aria-label="시·군·구">
+      <input id="ds-r" value="${E(DS.road)}" placeholder="도로명(선택)" maxlength="30" style="width:120px" aria-label="도로명">
+      ${sel("ds-t",DTP,DS.tp,"120px")}
+      ${DS.mode==="expire"?sel("ds-d",[[30,"30일 안"],[60,"60일 안"],[90,"90일 안"],[180,"6개월 안"],[365,"1년 안"]],DS.days,"100px"):""}
+      ${sel("ds-pp",[[30,"30곳씩"],[100,"100곳씩"]],DS.per||100,"90px")}
+      <button class="btn primary" type="button" id="ds-go"${DS.busy?" disabled":""}>${DS.busy?"조회 중…":"조회"}</button>
+      <span class="note" id="ds-msg">${E(DS.msg)}</span>
     </div>
-    <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary" type="button" id="ds-go"${DS.busy?" disabled":""}>${DS.busy?"조회 중…":"조회"}</button><span class="note" id="ds-msg">${E(DS.msg)}</span></div>
-    <p class="note" style="margin:8px 0 0">${DS.mode==="expire"?"보험 종료일이 다가오는 의무가입 시설입니다. 만기 1~2개월 전에 방문해 갱신을 안내하세요. <b>공공데이터에 가입 정보가 등록된 곳만 나옵니다</b>(전국 약 3만 8천 곳, 2026년 12월 확인) — 실제 가입 사업장보다 훨씬 적으니 기간을 넓혀 보세요.":"보험 가입이 확인되지 않은 의무가입 시설입니다(폐업·휴업 제외). 행정 자료 반영이 늦을 수 있으니 <b>가입 여부를 먼저 확인</b>하세요."} 근거: 재난 및 안전관리 기본법 제76조의5 · 출처: 행정안전부 재난배상책임보험 사업장 정보(공공데이터포털)</p>
+    <p class="note" style="margin:8px 0 0;font-size:12px">${DS.mode==="expire"?"보험 종료일이 다가오는 의무가입 시설 · <b>공공데이터에 가입 정보가 등록된 곳만</b> 나옵니다(전국 약 3만 8천 곳) — 기간을 넓혀 보세요.":"가입이 확인되지 않은 의무가입 시설(폐업·휴업 제외) · 행정 반영이 늦을 수 있으니 <b>가입 여부를 먼저 확인</b>하세요."} · 근거 재난안전법 제76조의5 · 출처 행정안전부(공공데이터포털)</p>
   </div>
   <div id="ds-out" style="margin-top:14px"></div>`;
   disOut();
