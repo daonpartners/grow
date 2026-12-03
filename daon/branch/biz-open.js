@@ -7,7 +7,7 @@
    탭: 개척 가게 / 홍보 글 만들기(AI, n8n boit-shop-post) / 가게 진단 리포트 / 소식글·리뷰 답글 / 리뷰 요청 QR / 접촉 문구 / 지원사업 바로가기
    저장: ME.bo (app_state 클라우드 저장에 포함)
    원칙
-   - 진단 숫자는 설계사가 휴대폰으로 확인한 값(또는 사장님 응답)을 넣는다. 네이버 자동 수집은 하지 않는다.
+   - 가게 진단: [자동 진단]으로 카카오맵 공식 API(등록 정보·주변 검색 순위·경쟁 가게)를 가져옴. 네이버 자동 수집은 하지 않으며 네이버 리뷰 수는 선택 입력.
    - 허위·대가성 리뷰는 만들지 않는다. 리뷰 요청은 실제 손님에게만, 좋은 리뷰를 조건으로 혜택을 걸지 않는다.
    - 마케팅 도움을 보험 가입 조건으로 제공하지 않는다 (보험업법 제98조 특별이익 제공 금지).
 */
@@ -22,6 +22,9 @@ const daysTo=d=>{ if(!/^\d{4}-\d{2}-\d{2}$/.test(d||"")) return null; return Mat
 const daysAgo=d=>{ if(!/^\d{4}-\d{2}-\d{2}$/.test(d||"")) return null; return Math.round((new Date(td())-new Date(d))/864e5); };
 const meName=()=>"○○○"; // 2026-12-03 대표 지시: 예시 문구에 실제 이름·전화번호 넣지 않음(복사 후 직접 고쳐 씀)
 const mePhone=()=>"010-○○○○-○○○○";
+// 사장님께 실제로 드리는 리포트 맨 아래 담당자 표시는 로그인한 본인 정보
+const realName=()=>{ try{ return (ME&&ME.name)||"담당 설계사"; }catch(e){ return "담당 설계사"; } };
+const realPhone=()=>{ try{ return (ME&&ME.phone&&!/0000-0000/.test(ME.phone))?ME.phone:""; }catch(e){ return ""; } };
 
 const STAGES=[
   ["후보","찾아갈 가게"],["진단 전달","리포트 드림"],["도움 진행","첫 달 도움"],["관리 중","계속 관리"],["사업장 점검","보험 점검 상담"],["소개","다른 가게 소개"],["보류","지금은 아님"]
@@ -146,44 +149,90 @@ function vShop(s){
 const infoScore=d=>INFO.filter(([k])=>d.info&&d.info[k]==="있음").length;
 
 /* ---------- 2. 진단 리포트 ---------- */
+/* 2026-12-03 가게 진단 리포트 개편: 설계사 입력 최소화 — [자동 진단] 한 번으로 카카오맵 공식 API에서 등록 정보·검색 순위(가게 주변, 최대 45위)·근처 경쟁 가게를 가져옴.
+   네이버 리뷰 수 등은 공식 API가 없어 '더 자세히(선택)'에만 둠. */
+const DG={info:{},ad:"",auto:null,busy:false};
 function vDiag(){
   const B=$("#bo-body"), L=D().shops;
-  if(!L.length){ B.innerHTML=`<div class="panel"><p class="note" style="margin:0">먼저 [개척 가게]에서 가게를 추가하세요.</p></div>`; return; }
-  const s=shopBy(DI)||L[0]; DI=s.id; const last=(s.diag||[])[0]||{};
-  const kw=(last.kw||[]).concat([{},{},{}]).slice(0,3), comp=(last.comp||[]).concat([{},{},{}]).slice(0,3);
-  B.innerHTML=`<div class="panel">
-    <div class="fgrid"><div class="field"><label for="dg-shop">진단할 가게</label><select id="dg-shop">${L.map(x=>`<option value="${x.id}" ${x.id===s.id?"selected":""}>${E(x.name)} (${E(x.biz)})</option>`).join("")}</select></div>
-    <div class="field"><label for="dg-date">확인한 날짜</label><input id="dg-date" value="${td()}" data-date maxlength="10"></div></div>
-    <p class="note" style="margin:10px 0 0">휴대폰 네이버 앱에서 키워드를 검색해 <b>플레이스 목록에서 몇 번째인지</b> 세어 적으세요. 광고 표시가 붙은 칸은 빼고 셉니다. 20위 밖이면 비워두세요.</p>
+  const s=shopBy(DI)||L[0]||null; if(s) DI=s.id;
+  const A=DG.auto&&s&&DG.auto.sid===s.id?DG.auto:null;
+  const done=!!(s&&(s.diag||[]).length);
+  const rk=r=>r?`<span class="dg-rk ${r<=3?"g":r<=10?"m":"b"}">${r}위</span>`:`<span class="dg-rk b">45위 밖</span>`;
+  B.innerHTML=`<style>
+    .dg-hero{display:flex;gap:14px;align-items:center;padding:16px 18px;border-radius:16px;background:linear-gradient(120deg,#e7f6ef,#eef2ff);margin-bottom:12px}
+    .dg-hero .ic{font-size:34px}.dg-hero b{font-size:18px}.dg-hero p{margin:4px 0 0;font-size:13.5px;color:#334}
+    .dg-steps{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}.dg-steps span{padding:6px 14px;border-radius:999px;background:#eef1ef;color:#8a958f;font-size:13px;font-weight:700}.dg-steps span.on{background:#0f7a5f;color:#fff}
+    .dg-go{min-height:46px!important;font-size:16px!important;padding:0 22px!important;border-radius:12px!important}
+    .dg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:12px}
+    .dg-card{background:#fff;border:1px solid #e3e8e5;border-top:4px solid var(--c);border-radius:14px;padding:14px 16px}
+    .dg-card h4{margin:0 0 10px;font-size:15px;color:var(--c)}
+    .dg-row{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+    .dg-row input{flex:1;min-width:0;height:34px;border:1px solid #d7dfda;border-radius:8px;padding:0 8px;font-size:13.5px}
+    .dg-rk{min-width:64px;text-align:center;padding:4px 8px;border-radius:999px;font-weight:800;font-size:13px}.dg-rk.g{background:#e3f6ea;color:#1e7b45}.dg-rk.m{background:#fff4dc;color:#a86600}.dg-rk.b{background:#fde8e8;color:#c0392b}
+    .dg-ok{color:#1e7b45;font-weight:700}.dg-no{color:#c0392b;font-weight:700}
+    .dg-more{margin-top:12px;background:#fff;border:1px dashed #cfd8d3;border-radius:14px;padding:10px 14px}.dg-more summary{cursor:pointer;font-weight:700;color:#5f3dc4}
+    .dg-more .bo-bar{margin-top:8px}
+  </style>
+  <div class="dg-hero"><div class="ic">🩺</div><div><b>가게 진단 리포트</b><p>가게를 고르고 <b>[🔍 자동 진단]</b>만 누르세요. 카카오맵에서 <b>검색 순위·근처 경쟁 가게·등록 정보</b>를 찾아 사장님께 드릴 한 장짜리 리포트를 만들어 줍니다.</p></div></div>
+  <div class="dg-steps"><span class="on">① 가게 고르기</span><span class="${A||done?"on":""}">② 자동 진단</span><span class="${done?"on":""}">③ 리포트 출력·카톡 전달</span></div>
+  <div class="panel" style="padding:12px 14px"><div class="bo-bar">
+    ${L.length?`<select id="dg-shop" style="min-width:220px" aria-label="진단할 가게">${L.map(x=>`<option value="${x.id}" ${s&&x.id===s.id?"selected":""}>${E(x.name)}${x.area?" · "+E(String(x.area).split(/\s+/).slice(1,3).join(" ")):""}</option>`).join("")}</select><span class="note">또는 새 가게</span>`:`<span class="note">진단할 가게</span>`}
+    <input id="dg-nn" placeholder="상호" maxlength="40" style="width:130px" aria-label="새 가게 상호">
+    <input id="dg-na" placeholder="지역 예) 아산시 배방읍" maxlength="60" style="width:170px" aria-label="새 가게 지역">
+    <button class="btn primary dg-go" type="button" id="dg-auto"${DG.busy?" disabled":""}>${DG.busy?"진단 중…":"🔍 자동 진단"}</button>
+    <span class="note" id="dg-msg"></span>
+  </div></div>
+  ${A?(A.found?`<div class="dg-grid">
+    <div class="dg-card" style="--c:#0f7a5f"><h4>📍 카카오맵 등록 정보</h4>
+      <div class="dg-row"><span class="dg-ok">✓ 카카오맵에 등록됨</span></div>
+      <div class="dg-row">업종: <b>${E(A.place.cat.split(">").slice(1).join(" › ")||A.place.cat)}</b></div>
+      <div class="dg-row">전화번호: ${A.place.phone?`<span class="dg-ok">✓ ${E(A.place.phone)}</span>`:`<span class="dg-no">✕ 등록 안 됨</span>`}</div>
+      <div class="dg-row"><a class="btn sm" href="${E(A.place.url)}" target="_blank" rel="noopener">카카오맵에서 보기</a></div></div>
+    <div class="dg-card" style="--c:#1971c2"><h4>🔎 손님이 검색하면 몇 번째?</h4>
+      ${A.kw.map((k,i)=>`<div class="dg-row"><input data-kw="${i}" value="${E(k.k)}" aria-label="키워드 ${i+1}">${rk(k.r)}</div>`).join("")}
+      <div class="dg-row"><button class="btn sm" type="button" id="dg-re">키워드 바꿔 다시 확인</button><span class="note" style="font-size:12px">카카오맵 · 가게 주변 검색 기준</span></div></div>
+    <div class="dg-card" style="--c:#e8590c"><h4>🏪 근처 경쟁 가게 (같은 키워드 상위)</h4>
+      ${A.comp.length?A.comp.map((c,i)=>`<div class="dg-row">${i+1}. <b>${E(c.name)}</b> <span class="note">${E(c.cat)}</span></div>`).join(""):`<p class="note">찾지 못했습니다.</p>`}</div>
   </div>
-  <div class="panel" style="margin-top:14px"><h2 style="margin:0 0 10px">① 검색 순위 (손님이 찾는 키워드 3개)</h2>
-    ${kw.map((k,i)=>`<div class="fgrid2" style="margin-top:${i?8:0}px"><div class="field"><label>키워드 ${i+1}</label><input data-kw="${i}" value="${E(k.k||"")}" placeholder="${i===0?"예) 탕정 파스타":i===1?"예) 아산 맛집":"예) 탕정 데이트"}"></div><div class="field"><label>몇 번째</label><input data-kwr="${i}" inputmode="numeric" value="${k.r||""}" placeholder="순위"></div></div>`).join("")}
-  </div>
-  <div class="panel" style="margin-top:14px"><h2 style="margin:0 0 10px">② 리뷰 현황</h2>
-    <div class="fgrid"><div class="field"><label for="dg-v">우리 가게 방문자 리뷰</label><input id="dg-v" inputmode="numeric" value="${last.rv&&last.rv.visit!=null?last.rv.visit:""}"></div><div class="field"><label for="dg-b">우리 가게 블로그 리뷰</label><input id="dg-b" inputmode="numeric" value="${last.rv&&last.rv.blog!=null?last.rv.blog:""}"></div><div class="field"><label for="dg-l">가장 최근 리뷰 날짜</label><input id="dg-l" data-date maxlength="10" value="${E(last.rv&&last.rv.last||"")}" placeholder="20261101"></div></div>
-    <p class="note" style="margin:12px 0 6px">비교할 근처 가게 (키워드 1의 상위 가게)</p>
-    ${comp.map((c,i)=>`<div class="fgrid" style="margin-top:${i?6:0}px"><div class="field"><input data-cn="${i}" value="${E(c.name||"")}" placeholder="경쟁 가게 ${i+1} 이름"></div><div class="field"><input data-cv="${i}" inputmode="numeric" value="${c.visit!=null?c.visit:""}" placeholder="방문자 리뷰"></div><div class="field"><input data-cb="${i}" inputmode="numeric" value="${c.blog!=null?c.blog:""}" placeholder="블로그 리뷰"></div></div>`).join("")}
-  </div>
-  <div class="panel" style="margin-top:14px"><h2 style="margin:0 0 10px">③ 기본 정보 · ④ 광고</h2>
-    ${INFO.map(([k,t])=>`<div class="row between bo-chk"><span>${t}</span><div class="seg">${["있음","없음","모름"].map(v=>`<button class="btn sm" type="button" data-info="${k}" data-v="${v}" aria-pressed="${((last.info||{})[k]||"")===v}">${v}</button>`).join("")}</div></div>`).join("")}
-    <div class="row between bo-chk"><span>네이버 검색광고(파워링크·플레이스광고)</span><div class="seg">${["하는 중","안 함","모름"].map(v=>`<button class="btn sm" type="button" data-ad="${v}" aria-pressed="${(last.ad||"")===v}">${v}</button>`).join("")}</div></div>
-    <div class="field" style="margin-top:10px"><label for="dg-note">눈에 띈 점 (선택)</label><textarea id="dg-note" rows="2" placeholder="예) 대표 사진이 어둡고 겨울 메뉴 사진 없음">${E(last.note||"")}</textarea></div>
-  </div>
-  <div class="row" style="margin-top:14px;gap:8px"><button class="btn primary" type="button" id="dg-save">저장하고 리포트 보기</button><span class="note" id="dg-msg"></span></div>
+  <details class="dg-more"><summary>➕ 더 자세히 넣기 (선택) — 네이버 리뷰 수·가게 정보 체크</summary>
+    <p class="note" style="margin:6px 0 0;font-size:12.5px">네이버 리뷰 수는 자동으로 가져올 수 없어 원하면 직접 넣습니다. 비워 두면 리포트에서 빠집니다.</p>
+    <div class="bo-bar"><b style="width:120px">${E(s.name)}</b><input id="dg-v" inputmode="numeric" placeholder="방문자 리뷰 수" style="width:120px"><input id="dg-b" inputmode="numeric" placeholder="블로그 리뷰 수" style="width:120px"><input id="dg-l" data-date maxlength="10" placeholder="최근 리뷰일 8자리" style="width:140px"></div>
+    ${A.comp.map((c,i)=>`<div class="bo-bar"><span style="width:120px">${E(c.name)}</span><input data-cv="${i}" inputmode="numeric" placeholder="방문자 리뷰 수" style="width:120px"><input data-cb="${i}" inputmode="numeric" placeholder="블로그 리뷰 수" style="width:120px"></div>`).join("")}
+    <div style="margin-top:8px">${INFO.map(([k,t])=>`<div class="row between bo-chk"><span>${t}</span><div class="seg">${["있음","없음"].map(v=>`<button class="btn sm" type="button" data-info="${k}" data-v="${v}" aria-pressed="${(DG.info[k]||"")===v}">${v}</button>`).join("")}</div></div>`).join("")}</div>
+    <input id="dg-note" placeholder="눈에 띈 점 (선택) 예) 대표 사진이 어두움" style="width:100%;margin-top:8px;height:36px;border:1px solid #d7dfda;border-radius:8px;padding:0 10px">
+  </details>
+  <div class="row" style="margin-top:12px;gap:8px;align-items:center"><button class="btn primary dg-go" type="button" id="dg-save">📄 리포트 만들기</button><span class="note">만든 리포트는 A4 출력·PDF 저장·카톡용 요약 복사가 됩니다</span></div>`
+  :`<div class="dg-card" style="--c:#c0392b;margin-top:12px"><h4>📍 카카오맵에서 이 가게를 찾지 못했습니다</h4><p style="margin:0;font-size:14px">상호나 지역이 다르면 고쳐서 다시 진단하세요. 정말 등록이 안 된 가게라면 <b>'지도 앱에 가게 등록'</b> 자체가 사장님께 드릴 첫 번째 개선 포인트입니다.</p><div class="row" style="margin-top:10px"><button class="btn primary" type="button" id="dg-save">📄 '미등록' 리포트 만들기</button></div></div>`):""}
   <div id="dg-out" style="margin-top:14px"></div>`;
-  DG.info=Object.assign({},last.info||{}); DG.ad=last.ad||"";
-  if((s.diag||[]).length) $("#dg-out").innerHTML=reportHTML(s,true);
+  if(s&&done) $("#dg-out").innerHTML=reportHTML(s,true);
 }
-const DG={info:{},ad:""};
+async function diagRun(re){
+  if(DG.busy) return; const m=()=>$("#dg-msg");
+  let s=shopBy(($("#dg-shop")||{}).value)||null;
+  const nn=(($("#dg-nn")||{}).value||"").trim(), na=(($("#dg-na")||{}).value||"").trim();
+  if(nn){ s={id:"s"+Date.now().toString(36),name:nn,biz:"기타",area:na,owner:"",phone:"",place:"",stage:"후보",created:td(),diag:[],log:[{date:td(),text:"가게 진단에서 추가"}]}; D().shops.unshift(s); }
+  if(!s){ if(m()) m().textContent="상호를 넣거나 가게를 고르세요."; return; }
+  DI=s.id;
+  const kws=re?[0,1,2].map(i=>(($(`[data-kw="${i}"]`)||{}).value||"").trim()).filter(Boolean):[];
+  DG.busy=true; vDiag();
+  const r=await disApi({action:"diag",name:s.name,area:s.area||"",kws});
+  DG.busy=false;
+  if(r&&r.ok){ DG.auto=Object.assign({sid:s.id},r); DG.info={}; DG.ad="";
+    if(r.found){ if(!s.phone&&r.place.phone) s.phone=r.place.phone; if(!s.area&&r.place.addr) s.area=r.place.addr; if(s.biz==="기타"&&/음식점|카페/.test(r.place.cat)) s.biz="식당·카페"; }
+    try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){}
+    vDiag(); }
+  else { vDiag(); const mm=$("#dg-msg"); if(mm) mm.textContent=(r&&r.message)||"진단하지 못했습니다. 잠시 후 다시 해 보세요."; }
+}
 function saveDiag(){
-  const s=shopBy($("#dg-shop").value); if(!s) return;
-  const kw=[0,1,2].map(i=>({k:($(`[data-kw="${i}"]`).value||"").trim(),r:N($(`[data-kwr="${i}"]`).value)})).filter(k=>k.k);
-  if(!kw.length){ $("#dg-msg").textContent="키워드를 하나 이상 넣으세요."; return; }
-  const comp=[0,1,2].map(i=>({name:($(`[data-cn="${i}"]`).value||"").trim(),visit:N($(`[data-cv="${i}"]`).value),blog:N($(`[data-cb="${i}"]`).value)})).filter(c=>c.name);
-  const d={date:$("#dg-date").value||td(),kw,rv:{visit:N($("#dg-v").value),blog:N($("#dg-b").value),last:$("#dg-l").value||""},comp,info:Object.assign({},DG.info),ad:DG.ad,note:$("#dg-note").value.trim()};
-  s.diag=s.diag||[]; s.diag.unshift(d); s.log=s.log||[]; s.log.unshift({date:td(),text:(s.diag.length>1?"애프터":"첫")+" 진단 기록"});
-  $("#dg-msg").textContent="저장됨"; $("#dg-out").innerHTML=reportHTML(s,true);
-  $("#dg-out").scrollIntoView({behavior:"smooth"});
+  const A=DG.auto, s=A&&shopBy(A.sid); if(!s) return;
+  const kw=A.found?A.kw.map((k,i)=>{ const v=(($(`[data-kw="${i}"]`)||{}).value||"").trim()||k.k; return {k:v,r:v===k.k?k.r:null}; }):[];
+  const comp=(A.comp||[]).map((c,i)=>({name:c.name,cat:c.cat,visit:N(($(`[data-cv="${i}"]`)||{}).value),blog:N(($(`[data-cb="${i}"]`)||{}).value)}));
+  const g=id=>(($(id)||{}).value||"");
+  const d={date:td(),src:"kakao",found:!!A.found,place:A.place||null,kw,rv:{visit:N(g("#dg-v")),blog:N(g("#dg-b")),last:fmt8(g("#dg-l"))},comp,info:Object.assign({},DG.info),ad:DG.ad,note:g("#dg-note").trim()};
+  s.diag=s.diag||[]; s.diag.unshift(d); s.log=s.log||[]; s.log.unshift({date:td(),text:(s.diag.length>1?"애프터":"첫")+" 진단 리포트"});
+  if(s.stage==="후보") s.stage="진단 전달";
+  try{ if(typeof cloudSave==="function") cloudSave(true); }catch(e){}
+  DG.auto=null; vDiag(); const o=$("#dg-out"); if(o) o.scrollIntoView({behavior:"smooth"});
 }
 const avg=a=>{ const v=a.filter(x=>x!=null); return v.length?Math.round(v.reduce((p,c)=>p+c,0)/v.length):null; };
 function advice(d,s){
@@ -191,13 +240,19 @@ function advice(d,s){
   const cv=avg((d.comp||[]).map(c=>c.visit)), cb=avg((d.comp||[]).map(c=>c.blog));
   const miss=INFO.filter(([k])=>d.info&&d.info[k]==="없음").map(([,t])=>t);
   const lastAgo=daysAgo(d.rv&&d.rv.last);
+  if(d.src==="kakao"&&!d.found) out.push(["지도 앱에 가게부터 등록하기","카카오맵에서 가게가 검색되지 않습니다. 손님이 지도에서 찾을 수 없는 상태입니다. 카카오맵·네이버 지도에 가게를 등록(무료)하는 것이 가장 먼저 할 일입니다."]);
+  if(d.src==="kakao"&&d.found&&d.place&&!d.place.phone) out.push(["지도에 전화번호 넣기","카카오맵 가게 정보에 전화번호가 없습니다. 손님이 지도에서 바로 전화할 수 있게 번호를 등록하세요."]);
   if(miss.length) out.push(["기본 정보부터 채우기",`${miss.join(", ")} 항목이 비어 있습니다. 정보가 빠진 가게는 손님이 그냥 지나칩니다. 오늘 바로 채울 수 있는 가장 쉬운 개선입니다.`]);
   if(cv!=null&&d.rv&&d.rv.visit!=null&&d.rv.visit<cv) out.push(["실제 손님 리뷰가 쌓이는 동선 만들기",`방문자 리뷰가 근처 가게 평균(${cv}개)보다 ${cv-d.rv.visit}개 적습니다. 계산대·테이블에 리뷰 요청 QR을 두고, 리뷰마다 답글을 달아 주세요. 좋은 리뷰를 조건으로 혜택을 주지는 않습니다.`]);
   if(lastAgo!=null&&lastAgo>30) out.push(["리뷰가 멈춘 가게로 보이지 않게",`가장 최근 리뷰가 ${lastAgo}일 전입니다. 최근 리뷰가 없으면 손님은 영업을 안 하는 가게로 느낍니다. 소식글을 주 1회 올리고 리뷰 요청을 시작하세요.`]);
-  if(best>5) out.push(["대표 키워드에서 눈에 띄기",best===99?"넣은 키워드에서 20위 안에 보이지 않습니다. 업종 카테고리를 구체적으로 바꾸고(예: 음식점 → 파스타 전문점), 메뉴명에 손님이 검색하는 말을 넣어 보세요.":`대표 키워드 최고 순위가 ${best}위입니다. 업종 카테고리·메뉴명·소식글에 손님이 검색하는 말을 꾸준히 넣으면 노출에 도움이 됩니다.`]);
+  if(best>5&&(d.kw||[]).length) out.push(["대표 키워드에서 눈에 띄기",best===99?`넣은 검색어에서 ${d.src==="kakao"?"45":"20"}위 안에 보이지 않습니다.`+" 업종 카테고리를 구체적으로 바꾸고(예: 음식점 → 파스타 전문점), 메뉴명에 손님이 검색하는 말을 넣어 보세요.":`대표 키워드 최고 순위가 ${best}위입니다. 업종 카테고리·메뉴명·소식글에 손님이 검색하는 말을 꾸준히 넣으면 노출에 도움이 됩니다.`]);
   if(cb!=null&&d.rv&&d.rv.blog!=null&&d.rv.blog<cb) out.push(["블로그에서 우리 가게 이야기 늘리기",`블로그 리뷰가 근처 평균(${cb}개)보다 적습니다. 가게 소개 글을 직접 올리거나, 체험 협찬을 할 때는 글 첫머리에 '광고·협찬' 표시를 꼭 넣게 하세요.`]);
   if(d.ad==="안 함"&&best>3) out.push(["소액 검색광고 검토","하루 몇천 원 단위의 소액으로 핵심 키워드 노출을 시험해 볼 수 있습니다. 광고 계정과 결제는 사장님 명의로 합니다."]);
   if(d.ad==="하는 중") out.push(["광고 키워드 점검","광고를 하고 있다면 실제 문의로 이어지지 않는 키워드에 돈이 새고 있지 않은지 함께 점검해 보세요."]);
+  const weak=(d.kw||[]).filter(k=>!k.r||k.r>10);
+  if(d.src==="kakao"&&weak.length&&best<=5) out.push(["약한 검색어 보강하기",`'${weak[0].k}' 검색에서는 ${weak[0].r?weak[0].r+"위":"45위 안에 보이지 않습니다"}${weak[0].r?"입니다":""}. 가게 소개·메뉴명·소식글에 이 말을 자연스럽게 넣으면 이 검색어로 찾는 손님에게도 보일 수 있습니다.`]);
+  if(out.length<3&&d.rv&&d.rv.visit==null) out.push(["리뷰가 꾸준히 쌓이게 하기","계산대·테이블에 리뷰 요청 QR을 두고 리뷰마다 답글을 달아 주세요. 최근 리뷰가 많을수록 손님이 믿고 찾아옵니다. 좋은 리뷰를 조건으로 혜택을 주지는 않습니다."]);
+  if(out.length<3) out.push(["소식글 주 1회 올리기","이번 주 메뉴·영업 소식을 짧게 올리면 손님에게 '지금 영업 중인 가게'로 보입니다. 사장님 서비스의 소식글 만들기로 1분이면 됩니다."]);
   if(!out.length) out.push(["지금 상태 유지하기","기본이 잘 되어 있습니다. 소식글과 리뷰 답글을 꾸준히 이어가는 것이 가장 중요합니다."]);
   return out.slice(0,3);
 }
@@ -208,22 +263,24 @@ function reportHTML(s,screen){
   const adv=advice(d,s);
   const body=`<div class="bo-a4">
     <div class="bo-h"><div><small>가게 진단 리포트${prev?" · 전후 비교":""}</small><h1>${E(s.name)}</h1><p>${E(s.biz)} · ${E(s.area||"")} · 확인일 ${E(d.date)}${prev?` (이전 ${E(prev.date)})`:""}</p></div></div>
-    <h3>① 손님이 검색할 때 우리 가게는 몇 번째?</h3>
-    <table><tr><th>키워드</th><th>순위</th>${prev?"<th>이전</th>":""}</tr>${(d.kw||[]).map(k=>{const p=pkw(k);return `<tr><td>${E(k.k)}</td><td><b>${k.r?k.r+"위":"20위 밖"}</b></td>${prev?`<td>${p?(p.r?p.r+"위":"20위 밖"):"-"}</td>`:""}</tr>`;}).join("")}</table>
-    <h3>② 리뷰는 근처 가게와 비교해 어떤가?</h3>
+    ${d.src==="kakao"?`<h3>① 지도 앱에 우리 가게가 잘 나오나요?</h3><p class="sm">${d.found?`카카오맵 등록 <b>✓</b> · 업종 ${E(((d.place||{}).cat||"").split(">").slice(1).join(" › "))} · 전화번호 ${(d.place||{}).phone?"<b>✓</b>":"<b style=\"color:#D93A3F\">✕ 미등록</b>"}`:`<b style="color:#D93A3F">카카오맵에서 가게를 찾을 수 없습니다.</b> 손님이 지도에서 검색해도 나오지 않습니다.`}</p>`:""}
+    ${(d.kw||[]).length?`<h3>${d.src==="kakao"?"② 손님이 지도에서 검색하면 우리 가게는 몇 번째?":"① 손님이 검색할 때 우리 가게는 몇 번째?"}</h3>
+    <table><tr><th>검색어</th><th>순위</th>${prev?"<th>이전</th>":""}</tr>${(d.kw||[]).map(k=>{const p=pkw(k);return `<tr><td>${E(k.k)}</td><td><b>${k.r?k.r+"위":(d.src==="kakao"?"45위 밖":"20위 밖")}</b></td>${prev?`<td>${p?(p.r?p.r+"위":"밖"):"-"}</td>`:""}</tr>`;}).join("")}</table>`:""}
+    ${(d.rv&&(d.rv.visit!=null||d.rv.blog!=null))||(d.comp||[]).some(c=>c.visit!=null||c.blog!=null)?`<h3>③ 리뷰는 근처 가게와 비교해 어떤가?</h3>
     <table><tr><th></th><th>방문자 리뷰</th><th>블로그 리뷰</th></tr>
-      <tr class="mine"><td><b>${E(s.name)}</b></td><td><b>${d.rv.visit!=null?d.rv.visit:"-"}</b>${prev?cmp(d.rv.visit,prev.rv&&prev.rv.visit):""}</td><td><b>${d.rv.blog!=null?d.rv.blog:"-"}</b>${prev?cmp(d.rv.blog,prev.rv&&prev.rv.blog):""}</td></tr>
+      <tr class="mine"><td><b>${E(s.name)}</b></td><td><b>${d.rv&&d.rv.visit!=null?d.rv.visit:"-"}</b>${prev?cmp(d.rv.visit,prev.rv&&prev.rv.visit):""}</td><td><b>${d.rv&&d.rv.blog!=null?d.rv.blog:"-"}</b>${prev?cmp(d.rv.blog,prev.rv&&prev.rv.blog):""}</td></tr>
       ${(d.comp||[]).map(c=>`<tr><td>${E(c.name)}</td><td>${c.visit!=null?c.visit:"-"}</td><td>${c.blog!=null?c.blog:"-"}</td></tr>`).join("")}
       ${cv!=null||cb!=null?`<tr><td>근처 평균</td><td>${cv!=null?cv:"-"}</td><td>${cb!=null?cb:"-"}</td></tr>`:""}
     </table>
-    ${d.rv.last?`<p class="sm">가장 최근 리뷰: ${E(d.rv.last)}${daysAgo(d.rv.last)!=null?` (${daysAgo(d.rv.last)}일 전)`:""}</p>`:""}
-    <h3>③ 손님이 보는 기본 정보</h3>
-    <div class="chips">${INFO.map(([k,t])=>{const v=(d.info||{})[k]||"모름";return `<span class="${v==="있음"?"y":v==="없음"?"n":"u"}">${v==="있음"?"✓":v==="없음"?"✕":"?"} ${t}</span>`;}).join("")}</div>
-    <h3>④ 광고</h3><p class="sm">네이버 검색광고: <b>${E(d.ad||"모름")}</b></p>
+    `:(d.comp||[]).length?`<h3>③ 같은 검색어에서 앞에 나오는 근처 가게</h3><p class="sm">${(d.comp||[]).map((c,i)=>`${i+1}. ${E(c.name)}`).join(" · ")}</p>`:""}
+    ${d.rv&&d.rv.last?`<p class="sm">가장 최근 리뷰: ${E(d.rv.last)}${daysAgo(d.rv.last)!=null?` (${daysAgo(d.rv.last)}일 전)`:""}</p>`:""}
+    ${INFO.some(([k])=>(d.info||{})[k]==="있음"||(d.info||{})[k]==="없음")?`<h3>④ 손님이 보는 가게 정보</h3>
+    <div class="chips">${INFO.filter(([k])=>(d.info||{})[k]==="있음"||(d.info||{})[k]==="없음").map(([k,t])=>{const v=d.info[k];return `<span class="${v==="있음"?"y":"n"}">${v==="있음"?"✓":"✕"} ${t}</span>`;}).join("")}</div>`:""}
+    ${d.ad&&d.ad!=="모름"?`<p class="sm">네이버 검색광고: <b>${E(d.ad)}</b></p>`:""}
     ${d.note?`<p class="sm">눈에 띈 점: ${E(d.note)}</p>`:""}
     <h3>바로 할 수 있는 개선 ${adv.length}가지</h3>
     <ol class="adv">${adv.map(([t,x])=>`<li><b>${E(t)}</b><span>${E(x)}</span></li>`).join("")}</ol>
-    <div class="bo-f">사장님 가게가 지금 놓치고 있는 기회를 정리했습니다. 이 리포트는 무료이며, 받아보신 뒤 아무것도 하지 않으셔도 됩니다. 궁금한 점은 편하게 연락 주세요.<br><b>${E(meName())}</b>${mePhone()?" · "+E(mePhone()):""}<br><small>순위·리뷰 수는 확인일 기준 휴대폰 검색 결과이며 시간·위치에 따라 달라질 수 있습니다.</small></div>
+    <div class="bo-f">사장님 가게가 지금 놓치고 있는 기회를 정리했습니다. 이 리포트는 무료이며, 받아보신 뒤 아무것도 하지 않으셔도 됩니다. 궁금한 점은 편하게 연락 주세요.<br><b>${E(realName())}</b>${realPhone()?" · "+E(realPhone()):""}<br><small>${d.src==="kakao"?"순위·등록 정보는 확인일 기준 카카오맵 검색(가게 주변) 결과이며, 리뷰 수는 직접 확인한 값입니다. 시간·위치에 따라 달라질 수 있습니다.":"순위·리뷰 수는 확인일 기준 휴대폰 검색 결과이며 시간·위치에 따라 달라질 수 있습니다."}</small></div>
   </div>`;
   return screen?`<div class="panel"><div class="row between"><h2 style="margin:0">리포트 미리보기</h2><div class="row" style="gap:6px"><button class="btn primary sm" type="button" data-boprint="${s.id}">A4 출력·PDF 저장</button><button class="btn sm" type="button" data-bocopy="${s.id}">카톡용 요약 복사</button></div></div><div class="bo-prev">${body}</div></div>`:body;
 }
@@ -243,7 +300,7 @@ function printHTML(title,html){
 function summaryText(s){
   const d=s.diag[0]; const adv=advice(d,s);
   return `[${s.name} 가게 진단 요약 · ${d.date}]\n`+
-    (d.kw||[]).map(k=>`· '${k.k}' 검색 ${k.r?k.r+"위":"20위 밖"}`).join("\n")+
+    (d.src==="kakao"&&!d.found?"· 카카오맵에서 가게가 검색되지 않습니다\n":"")+(d.kw||[]).map(k=>`· ${d.src==="kakao"?"지도에서 ":""}'${k.k}' 검색 ${k.r?k.r+"위":(d.src==="kakao"?"45위 밖":"20위 밖")}`).join("\n")+
     `\n· 방문자 리뷰 ${d.rv.visit!=null?d.rv.visit:"-"}개 / 블로그 리뷰 ${d.rv.blog!=null?d.rv.blog:"-"}개\n\n바로 할 수 있는 개선\n`+adv.map((a,i)=>`${i+1}. ${a[0]}`).join("\n")+
     `\n\n자세한 리포트는 따로 드릴게요. 비용 없고, 보시기만 하셔도 됩니다.\n${meName()}${mePhone()?" "+mePhone():""}`;
 }
@@ -932,6 +989,8 @@ document.addEventListener("click",e=>{
   const qr=t.closest("[data-boqr]"); if(qr){ CUR=qr.dataset.boqr; TAB="qr"; render(); return; }
   if(t.closest("[data-boliab]")){ window.open("/daon/ceo/insurance/","_blank"); return; } /* 지사페이지: 보잇 일반보험 대신 다온 사업장 보험 페이지 */
   const cu=t.closest("[data-bocust]"); if(cu){ toCustomer(shopBy(cu.dataset.bocust)); return; }
+  if(t.closest("#dg-auto")) return diagRun(false);
+  if(t.closest("#dg-re")) return diagRun(true);
   if(t.closest("#dg-save")) return saveDiag();
   if(t.closest("#sp-go")) return spGo();
   const sp=t.closest("[data-sp]"); if(sp){ PS[sp.dataset.sp]=sp.dataset.v; sp.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===sp)); return; }
@@ -952,7 +1011,7 @@ document.addEventListener("click",e=>{
   if(t.closest("#qr-go")) return qrGo(false);
   if(t.closest("#qr-pr")) return qrGo(true);
 });
-document.addEventListener("change",e=>{ if(e.target&&e.target.id==="dg-shop"){ DI=e.target.value; vDiag(); }
+document.addEventListener("change",e=>{ if(e.target&&e.target.id==="dg-shop"){ DI=e.target.value; DG.auto=null; vDiag(); }
   if(e.target&&e.target.id==="sp-shop"){ CUR=e.target.value||null; vPost(); }
   if(e.target&&e.target.id==="sp-ph"){ spPhotos(e.target.files); e.target.value=""; } });
 document.addEventListener("input",e=>{ const t=e.target; if(!t||!t.closest||!t.closest("#bo-root")) return;
